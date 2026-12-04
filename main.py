@@ -37,6 +37,28 @@ def get_user_role(user_id):
     return None
 
 
+def insert_member(username, password, first_name, last_name):
+    if get_user_by_username(username) is not None:
+        print("\nUsername is already taken.")
+        return False
+
+    user_id = mock_db.next_id
+
+    mock_db.users.append({
+        "user_id": user_id,
+        "username": username,
+        "password": password
+    })
+
+    mock_db.members.append({
+        "user_id": user_id,
+        "first_name": first_name,
+        "last_name": last_name
+    })
+
+    mock_db.next_id += 1
+
+
 # =============================================================================
 # APPLICATION FUNCTIONS
 # =============================================================================
@@ -81,7 +103,22 @@ def login():
 
 
 def register():
-    print("\nRegistration is not implemented yet.")
+    print("\nMember Registration")
+    print("-------------------")
+
+    username = input("Username: ").strip()
+    password = input("Password: ").strip()
+    first_name = input("First name: ").strip()
+    last_name = input("Last name: ").strip()
+
+    if not username or not password or not first_name or not last_name:
+        print("\nAll fields are required.")
+        return
+
+    if insert_member(username, password, first_name, last_name):
+        print("\nRegistration successful!")
+    else:
+        print("\nRegistration failed.")
 
 
 def main():

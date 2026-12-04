@@ -1,3 +1,5 @@
+next_id = 6 # For auto increment
+
 users = [
     {"user_id": 1, "username": "john", "password": "john123"},
     {"user_id": 2, "username": "sarah", "password": "sarah123"},
