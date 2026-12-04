@@ -1,0 +1,112 @@
+import mock_db
+from user_roles import Role
+
+# ========================================================================
+# USER HELPER FUNCTIONS
+# ========================================================================
+
+
+def get_user_by_username(username):
+    for user in mock_db.users:
+        if user["username"] == username:
+            return user
+
+    return None
+
+
+def get_user_password(user_id):
+    for user in mock_db.users:
+        if user["user_id"] == user_id:
+            return user["password"]
+
+    return None
+
+
+def get_user_role(user_id):
+    for member in mock_db.members:
+        if member["user_id"] == user_id:
+            return Role.MEMBER
+
+    for trainer in mock_db.trainers:
+        if trainer["user_id"] == user_id:
+            return Role.TRAINER
+
+    for admin in mock_db.admins:
+        if admin["user_id"] == user_id:
+            return Role.ADMIN
+
+    return None
+
+
+def validate_credentials(username, password):
+    user = get_user_by_username(username)
+
+    if user is None:
+        return None
+
+    if user["password"] != password:
+        return None
+
+    return user
+
+
+def insert_member(username, password, first_name, last_name):
+    if get_user_by_username(username) is not None:
+        return False
+
+    user_id = mock_db.next_id
+
+    mock_db.users.append(
+        {
+            "user_id": user_id,
+            "username": username,
+            "password": password,
+            "first_name": first_name,
+            "last_name": last_name,
+        }
+    )
+
+    mock_db.members.append({"user_id": user_id})
+
+    mock_db.next_id += 1
+    return True
+
+
+def update_name(user_id, first_name, last_name):
+    for user in mock_db.users:
+        if user["user_id"] == user_id:
+            user["first_name"] = first_name
+            user["last_name"] = last_name
+            return True
+
+    return False
+
+
+# ========================================================================
+# HEALTH METRIC HELPER FUNCTIONS
+# ========================================================================
+
+
+def get_health_metric(user_id):
+    metrics = []
+
+    for metric in mock_db.health_metrics:
+        if metric["user_id"] == user_id:
+            metrics.append(metric)
+
+    return metrics
+
+
+# ========================================================================
+# GOAL HELPER FUNCTIONS
+# ========================================================================
+
+
+def get_goals(user_id):
+    goals = []
+
+    for goal in mock_db.goals:
+        if goal["user_id"] == user_id:
+            goals.append(goal)
+
+    return goals

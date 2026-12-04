@@ -1,11 +1,41 @@
 next_id = 6  # For auto increment
 
 users = [
-    {"user_id": 1, "username": "john", "password": "john123"},
-    {"user_id": 2, "username": "sarah", "password": "sarah123"},
-    {"user_id": 3, "username": "alex", "password": "alex123"},
-    {"user_id": 4, "username": "emily", "password": "emily123"},
-    {"user_id": 5, "username": "admin", "password": "admin123"},
+    {
+        "user_id": 1,
+        "username": "john",
+        "password": "john123",
+        "first_name": "John",
+        "last_name": "Smith",
+    },
+    {
+        "user_id": 2,
+        "username": "sarah",
+        "password": "sarah123",
+        "first_name": "Sarah",
+        "last_name": "Johnson",
+    },
+    {
+        "user_id": 3,
+        "username": "alex",
+        "password": "alex123",
+        "first_name": "Alex",
+        "last_name": "Brown",
+    },
+    {
+        "user_id": 4,
+        "username": "emily",
+        "password": "emily123",
+        "first_name": "Emily",
+        "last_name": "Davis",
+    },
+    {
+        "user_id": 5,
+        "username": "admin",
+        "password": "admin123",
+        "first_name": "Admin",
+        "last_name": "User",
+    },
 ]
 
 members = [{"user_id": 1}, {"user_id": 2}]
