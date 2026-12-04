@@ -63,7 +63,7 @@ def insert_member(username, password, first_name, last_name, email):
     if get_user_by_username(username) is not None:
         print("Username taken!")
         return False
-    
+
     if get_user_by_email(email) is not None:
         print("Email taken!")
         return False
@@ -77,7 +77,7 @@ def insert_member(username, password, first_name, last_name, email):
             "password": password,
             "first_name": first_name,
             "last_name": last_name,
-            "email": email
+            "email": email,
         }
     )
 

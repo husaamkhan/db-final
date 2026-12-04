@@ -1,7 +1,7 @@
 # Next IDs are for mocking autoincrement
-next_user_id    = 6
-next_goal_id    = 7
-next_metric_id  = 7
+next_user_id = 6
+next_goal_id = 7
+next_metric_id = 7
 
 users = [
     {
@@ -10,7 +10,7 @@ users = [
         "password": "password123",
         "first_name": "John",
         "last_name": "Doe",
-        "email": "john@example.com"
+        "email": "john@example.com",
     },
     {
         "user_id": 2,
@@ -18,7 +18,7 @@ users = [
         "password": "password123",
         "first_name": "Sarah",
         "last_name": "Smith",
-        "email": "sarah@example.com"
+        "email": "sarah@example.com",
     },
     {
         "user_id": 3,
@@ -26,7 +26,7 @@ users = [
         "password": "password123",
         "first_name": "Alex",
         "last_name": "Brown",
-        "email": "alex@example.com"
+        "email": "alex@example.com",
     },
     {
         "user_id": 4,
@@ -34,7 +34,7 @@ users = [
         "password": "password123",
         "first_name": "Emily",
         "last_name": "Jones",
-        "email": "emily@example.com"
+        "email": "emily@example.com",
     },
     {
         "user_id": 5,
@@ -42,8 +42,8 @@ users = [
         "password": "password123",
         "first_name": "Admin",
         "last_name": "User",
-        "email": "admin@example.com"
-    }
+        "email": "admin@example.com",
+    },
 ]
 
 members = [{"user_id": 1}, {"user_id": 2}]

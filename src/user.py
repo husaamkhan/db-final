@@ -3,28 +3,48 @@ import db_helpers as db
 
 class User:
     def __init__(self, user_id, username, email, first_name, last_name):
-        self.user_id    = user_id
-        self.username   = username
-        self.email      = email
+        self.user_id = user_id
+        self.username = username
+        self.email = email
         self.first_name = first_name
-        self.last_name  = last_name
+        self.last_name = last_name
 
     def run(self):
         pass
 
 
 class Member(User):
+    # Gets and displays all of members health metrics
+    def view_metric_history(self):
+        metrics = db.get_health_metric(self.user_id)
+
+        print("\nHealth Metric History")
+        print("---------------------")
+
+        if not metrics:
+            print("No health metrics recorded yet.")
+            return
+
+        for metric in metrics:
+            print(
+                f"{metric['recorded_at']}: Weight: {metric['weight']} kg, "
+                f"Heart Rate: {metric['heart_rate']} bpm"
+            )
+
     def run(self):
         while True:
             self.view_dashboard()
             print("1. View Profile")
-            print("2. Logout")
+            print("2. View Metric History")
+            print("3. Logout")
 
             choice = input("\nSelect an option: ")
 
             if choice == "1":
                 self.view_profile()
             elif choice == "2":
+                self.view_metric_history()
+            elif choice == "3":
                 break
             else:
                 print("\nInvalid option. Please try again.")
@@ -155,7 +175,7 @@ class Member(User):
         if db.insert_health_metric(self.user_id, weight, heart_rate):
             print("\nHealth metrics updated successfully!")
         else:
-            print("\nFailed to update health metrics.")        
+            print("\nFailed to update health metrics.")
 
     def view_profile(self):
         print("\nMember Profile")
