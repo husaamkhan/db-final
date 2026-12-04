@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import db_helpers as db
 
 
@@ -14,6 +16,33 @@ class User:
 
 
 class Member(User):
+    def run(self):
+        while True:
+            self.view_dashboard()
+            print("1. View Profile")
+            print("2. View Metric History")
+            print("3. View All Goals")
+            print("4. View All Upcoming Sessions")
+            print("5. View All Past Sessions")
+            print("6. Logout")
+
+            choice = input("\nSelect an option: ")
+
+            if choice == "1":
+                self.view_profile()
+            elif choice == "2":
+                self.view_metric_history()
+            elif choice == "3":
+                self.view_all_goals()
+            elif choice == "4":
+                self.view_upcoming_sessions()
+            elif choice == "5":
+                self.view_past_sessions()
+            elif choice == "6":
+                break
+            else:
+                print("\nInvalid option. Please try again.")
+
     # Gets and displays all of members health metrics
     def view_metric_history(self):
         metrics = db.get_health_metric(self.user_id)
@@ -31,23 +60,51 @@ class Member(User):
                 f"Heart Rate: {metric['heart_rate']} bpm"
             )
 
-    def run(self):
-        while True:
-            self.view_dashboard()
-            print("1. View Profile")
-            print("2. View Metric History")
-            print("3. Logout")
+    # Gets and displays all of members goals
+    def view_all_goals(self):
+        goals = db.get_goals(self.user_id)
 
-            choice = input("\nSelect an option: ")
+        print("\nAll Goals")
+        print("---------")
 
-            if choice == "1":
-                self.view_profile()
-            elif choice == "2":
-                self.view_metric_history()
-            elif choice == "3":
-                break
-            else:
-                print("\nInvalid option. Please try again.")
+        if not goals:
+            print("No goals found.")
+            return
+
+        for goal in goals:
+            print(
+                f"{goal['created_at']}: "
+                f"{goal['metric_type'].capitalize()} {goal['goal_type']} to "
+                f"{goal['target_value']} - {goal['status'].capitalize()}"
+            )
+
+    # Gets and displays all upcoming sessions
+    def view_upcoming_sessions(self):
+        upcoming_classes = db.get_upcoming_classes(self.user_id)
+
+        print("\nUpcoming Sessions")
+        print("-----------------")
+
+        if not upcoming_classes:
+            print("No upcoming sessions.")
+            return
+
+        for class_entry in upcoming_classes:
+            print(f"{class_entry['scheduled_at']}: {class_entry['type'].capitalize()}")
+
+    # Gets and displays all past sessions
+    def view_past_sessions(self):
+        past_classes = db.get_past_classes(self.user_id)
+
+        print("\nPast Sessions")
+        print("-------------")
+
+        if not past_classes:
+            print("No past sessions.")
+            return
+
+        for class_entry in past_classes:
+            print(f"{class_entry['scheduled_at']}: {class_entry['type'].capitalize()}")
 
     # Gets all of members health metrics from db and returns the most recent one by date and time
     def get_latest_metric(self):

@@ -171,3 +171,57 @@ def update_goal(user_id, goal_id, metric_type, goal_type, target_value):
             goal["target_value"] = target_value
             return True
     return False
+
+
+# ========================================================================
+# CLASS HELPER FUNCTIONS
+# ========================================================================
+
+
+# Gets all class registrations for a given user
+def get_taking(user_id):
+    taking = []
+
+    for entry in mock_db.taking:
+        if entry["user_id"] == user_id:
+            taking.append(entry)
+
+    return taking
+
+
+# Gets all upcoming classes for a given user
+def get_upcoming_classes(user_id):
+    taking = get_taking(user_id)
+    upcoming_classes = []
+    current_time = datetime.now()
+
+    for entry in taking:
+        for class_entry in mock_db.classes:
+            if (
+                entry["class_id"] == class_entry["class_id"]
+                and datetime.strptime(
+                    class_entry["scheduled_at"], "%Y-%m-%d %H:%M:%S"
+                ) > current_time
+            ):
+                upcoming_classes.append(class_entry)
+
+    return upcoming_classes
+
+
+# Gets all past classes for a given user
+def get_past_classes(user_id):
+    taking = get_taking(user_id)
+    past_classes = []
+    current_time = datetime.now()
+
+    for entry in taking:
+        for class_entry in mock_db.classes:
+            if (
+                entry["class_id"] == class_entry["class_id"]
+                and datetime.strptime(
+                    class_entry["scheduled_at"], "%Y-%m-%d %H:%M:%S"
+                ) < current_time
+            ):
+                past_classes.append(class_entry)
+
+    return past_classes

@@ -2,6 +2,13 @@
 next_user_id = 6
 next_goal_id = 7
 next_metric_id = 7
+next_class_id = 7
+
+
+# ========================================================================
+# USER TABLES
+# ========================================================================
+
 
 users = [
     {
@@ -51,6 +58,12 @@ members = [{"user_id": 1}, {"user_id": 2}]
 trainers = [{"user_id": 3}, {"user_id": 4}]
 
 admins = [{"user_id": 5}]
+
+
+# ========================================================================
+# METRICS AND GOALS TABLES
+# ========================================================================
+
 
 health_metrics = [
     {
@@ -154,4 +167,55 @@ goals = [
         "created_at": "2026-08-15 16:30:00",
         "status": "completed",
     },
+]
+
+
+# ========================================================================
+# CLASSES TABLES
+# ========================================================================
+
+
+classes = [
+    {
+        "class_id": 1,
+        "type": "personal training",
+        "scheduled_at": "2026-11-20 10:00:00"
+    },
+    {
+        "class_id": 2,
+        "type": "group fitness",
+        "scheduled_at": "2026-11-25 14:00:00"
+    },
+    {
+        "class_id": 3,
+        "type": "personal training",
+        "scheduled_at": "2026-12-06 11:00:00"
+    },
+    {
+        "class_id": 4,
+        "type": "group fitness",
+        "scheduled_at": "2026-12-08 15:00:00"
+    },
+    {
+        "class_id": 5,
+        "type": "group fitness",
+        "scheduled_at": "2026-11-28 09:00:00"
+    },
+    {
+        "class_id": 6,
+        "type": "personal training",
+        "scheduled_at": "2026-12-10 13:00:00"
+    }
+]
+
+# Relationship between users and classes
+# Maps classes to the users taking them or who have taken them
+taking = [
+    {"user_id": 1, "class_id": 1},
+    {"user_id": 1, "class_id": 2},
+    {"user_id": 1, "class_id": 3},
+    {"user_id": 1, "class_id": 4},
+    {"user_id": 2, "class_id": 2},
+    {"user_id": 2, "class_id": 5},
+    {"user_id": 2, "class_id": 6}
 ]
