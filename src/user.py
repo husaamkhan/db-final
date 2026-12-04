@@ -22,9 +22,8 @@ class Member(User):
             print("1. View Profile")
             print("2. View Metric History")
             print("3. View All Goals")
-            print("4. View All Upcoming Sessions")
-            print("5. View All Past Sessions")
-            print("6. Logout")
+            print("4. View All Past Sessions")
+            print("5. Logout")
 
             choice = input("\nSelect an option: ")
 
@@ -35,10 +34,8 @@ class Member(User):
             elif choice == "3":
                 self.view_all_goals()
             elif choice == "4":
-                self.view_upcoming_sessions()
-            elif choice == "5":
                 self.view_past_sessions()
-            elif choice == "6":
+            elif choice == "5":
                 break
             else:
                 print("\nInvalid option. Please try again.")
@@ -286,9 +283,48 @@ class Member(User):
         else:
             print("\nInvalid option. Please try again.")
 
+    # Displays member dashboard information
     def view_dashboard(self):
         print("\nMember Dashboard")
         print("----------------")
+
+        # Latest health metrics
+        latest_metric = self.get_latest_metric()
+
+        print("\nLatest Health Statistics")
+        print("------------------------")
+
+        if latest_metric is not None:
+            print(f"Weight: {latest_metric['weight']} kg")
+            print(f"Heart Rate: {latest_metric['heart_rate']} bpm")
+        else:
+            print("No health metrics recorded yet.")
+
+        # Active goals
+        print("\nActive Goals")
+        print("------------")
+
+        goals = self.get_active_goals()
+
+        if goals:
+            for goal in goals:
+                print(
+                    f"{goal['metric_type'].capitalize()}: "
+                    f"{goal['goal_type']} to {goal['target_value']}"
+                )
+        else:
+            print("No active goals.")
+
+        # Past class count
+        past_classes = db.get_past_classes(self.user_id)
+
+        print("\nPast Classes")
+        print("------------")
+        print(f"Total: {len(past_classes)}")
+
+        # Upcoming sessions
+        self.view_upcoming_sessions()
+        print()
 
 
 class Trainer(User):
