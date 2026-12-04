@@ -8,6 +8,13 @@ from user_roles import Role
 # ========================================================================
 
 
+def get_user_by_email(email):
+    for user in mock_db.users:
+        if user["email"].lower() == email.lower():
+            return user
+    return None
+
+
 def get_user_by_username(username):
     for user in mock_db.users:
         if user["username"] == username:
@@ -52,11 +59,16 @@ def validate_credentials(username, password):
     return user
 
 
-def insert_member(username, password, first_name, last_name):
+def insert_member(username, password, first_name, last_name, email):
     if get_user_by_username(username) is not None:
+        print("Username taken!")
+        return False
+    
+    if get_user_by_email(email) is not None:
+        print("Email taken!")
         return False
 
-    user_id = mock_db.next_id
+    user_id = mock_db.next_user_id
 
     mock_db.users.append(
         {
@@ -65,12 +77,13 @@ def insert_member(username, password, first_name, last_name):
             "password": password,
             "first_name": first_name,
             "last_name": last_name,
+            "email": email
         }
     )
 
     mock_db.members.append({"user_id": user_id})
 
-    mock_db.next_id += 1
+    mock_db.next_user_id += 1
     return True
 
 

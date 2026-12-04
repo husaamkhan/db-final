@@ -2,11 +2,12 @@ import db_helpers as db
 
 
 class User:
-    def __init__(self, user_id, username, first_name, last_name):
-        self.user_id = user_id
-        self.username = username
+    def __init__(self, user_id, username, email, first_name, last_name):
+        self.user_id    = user_id
+        self.username   = username
+        self.email      = email
         self.first_name = first_name
-        self.last_name = last_name
+        self.last_name  = last_name
 
     def run(self):
         pass
@@ -161,6 +162,7 @@ class Member(User):
         print("--------------")
         print(f"First Name: {self.first_name}")
         print(f"Last Name: {self.last_name}")
+        print(f"E-Mail: {self.email}")
         print(f"Username: {self.username}")
 
         latest_metric = self.get_latest_metric()

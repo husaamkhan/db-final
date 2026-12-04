@@ -1,3 +1,5 @@
+import re
+
 import db_helpers as db
 from user import *
 from user_roles import *
@@ -31,6 +33,7 @@ def login():
             return Member(
                 user_data["user_id"],
                 user_data["username"],
+                user_data["email"],
                 user_data["first_name"],
                 user_data["last_name"],
             )
@@ -39,6 +42,7 @@ def login():
             return Trainer(
                 user_data["user_id"],
                 user_data["username"],
+                user_data["email"],
                 user_data["first_name"],
                 user_data["last_name"],
             )
@@ -47,9 +51,16 @@ def login():
             return Admin(
                 user_data["user_id"],
                 user_data["username"],
+                user_data["email"],
                 user_data["first_name"],
                 user_data["last_name"],
             )
+
+
+# Checks if email is valid based on regex pattern
+def validate_email(email):
+    pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
+    return re.match(pattern, email) is not None
 
 
 # Get basic profile info and register new member in db
@@ -57,16 +68,22 @@ def register():
     print("\nMember Registration")
     print("-------------------")
 
+    email = input("E-Mail: ").strip()
+    if not validate_email(email):
+        print("Invalid email address!")
+        print("Registration failed.")
+        return
+
     username = input("Username: ").strip()
     password = input("Password: ").strip()
     first_name = input("First name: ").strip()
     last_name = input("Last name: ").strip()
 
-    if not username or not password or not first_name or not last_name:
+    if not email or not username or not password or not first_name or not last_name:
         print("\nAll fields are required.")
         return
 
-    if db.insert_member(username, password, first_name, last_name):
+    if db.insert_member(username, password, first_name, last_name, email):
         print("\nRegistration successful!")
     else:
         print("\nRegistration failed.")
