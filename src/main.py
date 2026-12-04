@@ -1,4 +1,5 @@
 import mock_db
+from user import *
 
 # =============================================================================
 # DB HELPER FUNCTIONS
@@ -24,15 +25,15 @@ def get_user_password(user_id):
 def get_user_role(user_id):
     for member in mock_db.members:
         if member["user_id"] == user_id:
-            return "member"
+            return Role.MEMBER
 
     for trainer in mock_db.trainers:
         if trainer["user_id"] == user_id:
-            return "trainer"
+            return Role.TRAINER
 
     for admin in mock_db.admins:
         if admin["user_id"] == user_id:
-            return "admin"
+            return Role.ADMIN
 
     return None
 
@@ -44,19 +45,16 @@ def insert_member(username, password, first_name, last_name):
 
     user_id = mock_db.next_id
 
-    mock_db.users.append({
-        "user_id": user_id,
-        "username": username,
-        "password": password
-    })
+    mock_db.users.append(
+        {"user_id": user_id, "username": username, "password": password}
+    )
 
-    mock_db.members.append({
-        "user_id": user_id,
-        "first_name": first_name,
-        "last_name": last_name
-    })
+    mock_db.members.append(
+        {"user_id": user_id, "first_name": first_name, "last_name": last_name}
+    )
 
     mock_db.next_id += 1
+    return True
 
 
 # =============================================================================
@@ -64,6 +62,7 @@ def insert_member(username, password, first_name, last_name):
 # =============================================================================
 
 
+# Validate credentials from db
 def validate_credentials(username, password):
     user = get_user_by_username(username)
 
@@ -76,6 +75,7 @@ def validate_credentials(username, password):
     return user
 
 
+# Get and validate user credentials and returns User instance
 def login():
     while True:
         print("\nLogin")
@@ -84,24 +84,32 @@ def login():
         username = input("Username: ")
         password = input("Password: ")
 
-        user = validate_credentials(username, password)
+        user_data = validate_credentials(username, password)
 
-        if user is None:
+        if user_data is None:
             print("\nInvalid username or password. Please try again.")
             continue
 
-        role = get_user_role(user["user_id"])
+        role = get_user_role(user_data["user_id"])
 
         if role is None:
             print("\nUnable to determine user role.")
             continue
 
         print(f"\nWelcome, {username}!")
-        print(f"Role: {role.capitalize()}")
+        print(f"Role: {role.value.capitalize()}")
 
-        return {"user_id": user["user_id"], "username": username, "role": role}
+        if role == Role.MEMBER:
+            return Member(user_data["user_id"], user_data["username"])
+
+        elif role == Role.TRAINER:
+            return Trainer(user_data["user_id"], user_data["username"])
+
+        else:
+            return Admin(user_data["user_id"], user_data["username"])
 
 
+# Get basic profile info and register new member in db
 def register():
     print("\nMember Registration")
     print("-------------------")
@@ -115,6 +123,7 @@ def register():
         print("\nAll fields are required.")
         return
 
+    # Insert member in db
     if insert_member(username, password, first_name, last_name):
         print("\nRegistration successful!")
     else:
@@ -122,6 +131,7 @@ def register():
 
 
 def main():
+    user = None
     while True:
         print("\nHealth and Fitness Club Management System")
         print("-----------------------------------------")
@@ -140,10 +150,12 @@ def main():
 
         elif choice == "3":
             print("\nGoodbye!")
-            break
+            return
 
         else:
             print("\nInvalid option. Please try again.")
+
+    user.run()
 
 
 if __name__ == "__main__":
