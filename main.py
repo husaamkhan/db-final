@@ -1,5 +1,9 @@
 import mock_db
 
+# =============================================================================
+# DB HELPER FUNCTIONS
+# =============================================================================
+
 
 def get_user_by_username(username):
     for user in mock_db.users:
@@ -33,37 +37,76 @@ def get_user_role(user_id):
     return None
 
 
-def login(username, password):
+# =============================================================================
+# APPLICATION FUNCTIONS
+# =============================================================================
+
+
+def validate_credentials(username, password):
     user = get_user_by_username(username)
 
     if user is None:
         return None
 
-    if get_user_password(user["user_id"]) != password:
+    if user["password"] != password:
         return None
 
-    role = get_user_role(user["user_id"])
+    return user
 
-    if role is None:
-        return None
 
-    return {"user_id": user["user_id"], "username": username, "role": role}
+def login():
+    while True:
+        print("\nLogin")
+        print("-----")
+
+        username = input("Username: ")
+        password = input("Password: ")
+
+        user = validate_credentials(username, password)
+
+        if user is None:
+            print("\nInvalid username or password. Please try again.")
+            continue
+
+        role = get_user_role(user["user_id"])
+
+        if role is None:
+            print("\nUnable to determine user role.")
+            continue
+
+        print(f"\nWelcome, {username}!")
+        print(f"Role: {role.capitalize()}")
+
+        return {"user_id": user["user_id"], "username": username, "role": role}
+
+
+def register():
+    print("\nRegistration is not implemented yet.")
 
 
 def main():
-    print("Health and Fitness Club Management System")
-    print("-----------------------------------------")
+    while True:
+        print("\nHealth and Fitness Club Management System")
+        print("-----------------------------------------")
+        print("1. Login")
+        print("2. Register")
+        print("3. Exit")
 
-    username = input("Username: ")
-    password = input("Password: ")
+        choice = input("\nSelect an option: ")
 
-    user = login(username, password)
+        if choice == "1":
+            user = login()
+            break
 
-    if user:
-        print(f"\nWelcome, {user['username']}!")
-        print(f"Role: {user['role'].capitalize()}")
-    else:
-        print("\nInvalid username or password.")
+        elif choice == "2":
+            register()
+
+        elif choice == "3":
+            print("\nGoodbye!")
+            break
+
+        else:
+            print("\nInvalid option. Please try again.")
 
 
 if __name__ == "__main__":
