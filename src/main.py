@@ -73,7 +73,6 @@ def register():
 
 
 def main():
-    user = None
     while True:
         print("\nHealth and Fitness Club Management System")
         print("-----------------------------------------")
@@ -85,10 +84,10 @@ def main():
 
         if choice == "1":
             user = login()
-            break
 
         elif choice == "2":
             register()
+            continue
 
         elif choice == "3":
             print("\nGoodbye!")
@@ -96,8 +95,9 @@ def main():
 
         else:
             print("\nInvalid option. Please try again.")
+            continue
 
-    user.run()
+        user.run()
 
 
 if __name__ == "__main__":

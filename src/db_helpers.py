@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import mock_db
 from user_roles import Role
 
@@ -97,6 +99,23 @@ def get_health_metric(user_id):
     return metrics
 
 
+def insert_health_metric(user_id, weight, heart_rate):
+    metric_id = mock_db.next_metric_id
+
+    mock_db.health_metrics.append(
+        {
+            "metric_id": metric_id,
+            "user_id": user_id,
+            "weight": weight,
+            "heart_rate": heart_rate,
+            "recorded_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        }
+    )
+
+    mock_db.next_metric_id += 1
+    return True
+
+
 # ========================================================================
 # GOAL HELPER FUNCTIONS
 # ========================================================================
@@ -110,3 +129,32 @@ def get_goals(user_id):
             goals.append(goal)
 
     return goals
+
+
+def insert_goal(user_id, metric_type, goal_type, target_value):
+    goal_id = mock_db.next_goal_id
+
+    mock_db.goals.append(
+        {
+            "goal_id": goal_id,
+            "user_id": user_id,
+            "metric_type": metric_type,
+            "goal_type": goal_type,
+            "target_value": target_value,
+            "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "status": "active",
+        }
+    )
+
+    mock_db.next_goal_id += 1
+    return True
+
+
+def update_goal(user_id, goal_id, metric_type, goal_type, target_value):
+    for goal in mock_db.goals:
+        if goal["goal_id"] == goal_id and goal["user_id"] == user_id:
+            goal["metric_type"] = metric_type
+            goal["goal_type"] = goal_type
+            goal["target_value"] = target_value
+            return True
+    return False

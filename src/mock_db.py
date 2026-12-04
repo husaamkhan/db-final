@@ -1,4 +1,6 @@
-next_id = 6  # For auto increment
+# Next IDs are for mocking autoincrement
+next_goal_id = 7
+next_metric_id = 7
 
 users = [
     {
@@ -86,5 +88,64 @@ health_metrics = [
         "weight": 64.5,
         "heart_rate": 73,
         "recorded_at": "2026-12-04 09:00:00",
+    },
+]
+
+goals = [
+    # Member 1
+    {
+        "goal_id": 1,
+        "user_id": 1,
+        "metric_type": "weight",
+        "goal_type": "decrease",
+        "target_value": 75.0,
+        "created_at": "2026-11-15 10:00:00",
+        "status": "active",
+    },
+    {
+        "goal_id": 2,
+        "user_id": 1,
+        "metric_type": "heart_rate",
+        "goal_type": "decrease",
+        "target_value": 65,
+        "created_at": "2026-10-20 14:30:00",
+        "status": "active",
+    },
+    {
+        "goal_id": 3,
+        "user_id": 1,
+        "metric_type": "weight",
+        "goal_type": "increase",
+        "target_value": 80.0,
+        "created_at": "2026-09-10 11:00:00",
+        "status": "completed",
+    },
+    # Member 2
+    {
+        "goal_id": 4,
+        "user_id": 2,
+        "metric_type": "weight",
+        "goal_type": "increase",
+        "target_value": 70.0,
+        "created_at": "2026-11-25 09:15:00",
+        "status": "active",
+    },
+    {
+        "goal_id": 5,
+        "user_id": 2,
+        "metric_type": "heart_rate",
+        "goal_type": "decrease",
+        "target_value": 68,
+        "created_at": "2026-11-01 13:00:00",
+        "status": "active",
+    },
+    {
+        "goal_id": 6,
+        "user_id": 2,
+        "metric_type": "weight",
+        "goal_type": "decrease",
+        "target_value": 65.0,
+        "created_at": "2026-08-15 16:30:00",
+        "status": "completed",
     },
 ]

@@ -1,5 +1,6 @@
 import db_helpers as db
 
+
 class User:
     def __init__(self, user_id, username, first_name, last_name):
         self.user_id = user_id
@@ -15,7 +16,17 @@ class Member(User):
     def run(self):
         while True:
             self.view_dashboard()
-            break
+            print("1. View Profile")
+            print("2. Logout")
+
+            choice = input("\nSelect an option: ")
+
+            if choice == "1":
+                self.view_profile()
+            elif choice == "2":
+                break
+            else:
+                print("\nInvalid option. Please try again.")
 
     # Gets all of members health metrics from db and returns the most recent one by date and time
     def get_latest_metric(self):
@@ -41,6 +52,109 @@ class Member(User):
                 goals.append(goal)
 
         return goals
+
+    # Updates existing goal entry
+    def update_goal(self):
+        goals = self.get_active_goals()
+
+        if not goals:
+            print("\nNo active goals to update.")
+            return
+
+        print("\nSelect a Goal to Update")
+        print("-----------------------")
+
+        # Display list of goals, user picks by list item number
+        for index, goal in enumerate(goals, start=1):
+            print(
+                f"{index}. {goal['metric_type'].capitalize()}: "
+                f"{goal['goal_type']} to {goal['target_value']}"
+            )
+
+        try:
+            choice = int(input("\nSelect a goal: "))
+            if choice < 1 or choice > len(goals):
+                print("\nInvalid option.")
+                return
+        except ValueError:
+            print("\nInvalid option.")
+            return
+
+        goal = goals[choice - 1]
+
+        # Get goal data from user
+        metric_type = input("Metric type (weight/heart_rate): ").lower()
+        if metric_type not in ["weight", "heart_rate"]:
+            print("\nInvalid metric type.")
+            return
+
+        goal_type = input("Goal type (increase/decrease): ").lower()
+        if goal_type not in ["increase", "decrease"]:
+            print("\nInvalid goal type.")
+            return
+
+        try:
+            target_value = float(input("Target value: "))
+            if target_value <= 0:
+                print("\nTarget value must be positive.")
+                return
+        except ValueError:
+            print("\nInvalid target value.")
+            return
+
+        # Update goal in db
+        if db.update_goal(
+            self.user_id, goal["goal_id"], metric_type, goal_type, target_value
+        ):
+            print("\nGoal updated successfully!")
+        else:
+            print("\nFailed to update goal.")
+
+    # Gets new goal data from user and adds to db
+    def add_goal(self):
+        # Get goal data from user
+        metric_type = input("\nMetric type (weight/heart_rate): ").lower()
+        if metric_type not in ["weight", "heart_rate"]:
+            print("\nInvalid metric type.")
+            return
+
+        goal_type = input("Goal type (increase/decrease): ").lower()
+        if goal_type not in ["increase", "decrease"]:
+            print("\nInvalid goal type.")
+            return
+
+        try:
+            target_value = float(input("Target value: "))
+            if target_value <= 0:
+                print("\nTarget value must be positive.")
+                return
+        except ValueError:
+            print("\nInvalid target value.")
+            return
+
+        # Insert goal data in db
+        if db.insert_goal(self.user_id, metric_type, goal_type, target_value):
+            print("\nGoal added successfully!")
+        else:
+            print("\nFailed to add goal.")
+
+    # Adds new health metric
+    def update_metrics(self):
+        try:
+            weight = float(input("\nEnter weight (kg): "))
+            heart_rate = int(input("Enter heart rate (bpm): "))
+
+            if weight <= 0 or heart_rate <= 0:
+                print("\nMeasurements must be positive.")
+                return
+        except ValueError:
+            print("\nInvalid measurement.")
+            return
+
+        if db.insert_health_metric(self.user_id, weight, heart_rate):
+            print("\nHealth metrics updated successfully!")
+        else:
+            print("\nFailed to update health metrics.")        
 
     def view_profile(self):
         print("\nMember Profile")
@@ -72,6 +186,26 @@ class Member(User):
                 )
         else:
             print("No active goals.")
+
+        print("\nProfile Options")
+        print("---------------")
+        print("1. Update Goal")
+        print("2. Add Goal")
+        print("3. Update Health Metrics")
+        print("4. Back")
+
+        choice = input("\nSelect an option: ")
+
+        if choice == "1":
+            self.update_goal()
+        elif choice == "2":
+            self.add_goal()
+        elif choice == "3":
+            self.update_metrics()
+        elif choice == "4":
+            return
+        else:
+            print("\nInvalid option. Please try again.")
 
     def view_dashboard(self):
         print("\nMember Dashboard")
