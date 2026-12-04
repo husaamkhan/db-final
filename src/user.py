@@ -29,6 +29,7 @@ class Member(User):
 
             if choice == "1":
                 self.view_profile()
+                continue # Don't wait for input at end of while loop         
             elif choice == "2":
                 self.view_metric_history()
             elif choice == "3":
@@ -39,6 +40,10 @@ class Member(User):
                 break
             else:
                 print("\nInvalid option. Please try again.")
+
+            # Wait for input so that user can see the result at the bottom of
+            # the output
+            input("\nPress Enter to continue...")
 
     # Gets and displays all of members health metrics
     def view_metric_history(self):
