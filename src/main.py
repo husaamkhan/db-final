@@ -63,6 +63,15 @@ def validate_email(email):
     return re.match(pattern, email) is not None
 
 
+# Checks if date of birth is valid
+def validate_dob(dob):
+    try:
+        dob = datetime.strptime(dob, "%Y-%m-%d").date()
+        return dob < datetime.today().date()
+    except ValueError:
+        return False
+
+
 # Get basic profile info and register new member in db
 def register():
     print("\nMember Registration")
@@ -78,8 +87,21 @@ def register():
     password = input("Password: ").strip()
     first_name = input("First name: ").strip()
     last_name = input("Last name: ").strip()
+    dob = input("Date of birth (YYYY-MM-DD): ").strip()
 
-    if not email or not username or not password or not first_name or not last_name:
+    if not validate_dob(dob):
+        print("Invalid date of birth!")
+        print("Registration failed")
+        return
+
+    if (
+        not email
+        or not username
+        or not password
+        or not first_name
+        or not last_name
+        or not dob
+    ):
         print("\nAll fields are required.")
         return
 
