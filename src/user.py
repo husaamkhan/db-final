@@ -27,14 +27,15 @@ class Member(User):
             print("2. View Metric History")
             print("3. View All Goals")
             print("4. View All Past Sessions")
-            print("5. Update Profile")
-            print("6. Logout")
+            print("5. Book a Class")
+            print("6. Update Profile")
+            print("7. Logout")
 
             choice = input("\nSelect an option: ")
 
             if choice == "1":
                 self.view_profile()
-                continue # Don't wait for input at end of while loop
+                continue  # Don't wait for input at end of while loop
             elif choice == "2":
                 self.view_metric_history()
             elif choice == "3":
@@ -42,13 +43,93 @@ class Member(User):
             elif choice == "4":
                 self.view_past_sessions()
             elif choice == "5":
-                self.update_profile()
+                self.book_class()
             elif choice == "6":
+                self.update_profile()
+            elif choice == "7":
                 break
             else:
                 print("\nInvalid option. Please try again.")
 
             input("\nPress Enter to continue...")
+            
+    # Displays booking options
+    def book_class(self):
+        while True:
+            print("\nBook a Class")
+            print("------------")
+            print("1. Group Fitness")
+            print("2. Register with a Trainer")
+            print("3. Back")
+
+            choice = input("\nSelect an option: ")
+
+            if choice == "1":
+                self.register_group_fitness()
+            elif choice == "2":
+                print("\nTrainer registration is not available yet.")
+            elif choice == "3":
+                break
+            else:
+                print("\nInvalid option. Please try again.")
+
+
+    # Displays available group fitness classes and registers member
+    def register_group_fitness(self):
+        available_classes = db.get_available_group_fitness_classes(self.user_id)
+
+        print("\nAvailable Group Fitness Classes")
+        print("-------------------------------")
+
+        if not available_classes:
+            print("No available group fitness classes.")
+            return
+
+        for index, class_entry in enumerate(available_classes, start=1):
+            start_datetime = datetime.strptime(
+                class_entry["start_time"], "%Y-%m-%d %H:%M:%S"
+            )
+            end_datetime = datetime.strptime(
+                class_entry["end_time"], "%Y-%m-%d %H:%M:%S"
+            )
+
+            print(
+                f"{index}. [{start_datetime.date()}] "
+                f"{start_datetime.strftime('%H:%M')} - "
+                f"{end_datetime.strftime('%H:%M')}: "
+                f"{class_entry['name']} - Room {class_entry['room_number']}"
+            )
+
+        try:
+            choice = int(input("\nSelect a class (0 to cancel): "))
+
+            if choice == 0:
+                return
+
+            if choice < 1 or choice > len(available_classes):
+                print("\nInvalid selection.")
+                return
+
+        except ValueError:
+            print("\nInvalid selection.")
+            return
+
+        selected_class = available_classes[choice - 1]
+
+        result = db.register_member_for_class(
+            self.user_id, selected_class["class_id"]
+        )
+
+        if result == "success":
+            print("\nSuccessfully registered for the class!")
+        elif result == "overlap":
+            print("\nYou already have another class scheduled during that time.")
+        elif result == "full":
+            print("\nThis class is already full.")
+        elif result == "already_registered":
+            print("\nYou are already registered for this class.")
+        else:
+            print("\nThis class is no longer available.")
 
     # Gets and displays all of members health metrics
     def view_metric_history(self):
@@ -95,7 +176,8 @@ class Member(User):
 
             print(
                 f"[{date}] {start_time} - {end_time}: "
-                f"{class_entry['name']} ({class_entry['session_type'].capitalize()})"
+                f"{class_entry['name']} ({class_entry['session_type'].capitalize()}) "
+                f"- Room {class_entry['room_number']}"
             )
 
     # Gets and displays all upcoming sessions

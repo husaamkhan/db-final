@@ -287,3 +287,98 @@ def get_past_classes(user_id):
                 past_classes.append(class_entry)
 
     return past_classes
+
+# Gets available upcoming group fitness classes
+def get_available_group_fitness_classes(user_id):
+    available_classes = []
+    current_time = datetime.now()
+    registered_classes = get_taking(user_id)
+
+    for class_entry in mock_db.classes:
+        if (
+            class_entry["session_type"] != "group fitness"
+            or class_entry["status"] != "scheduled"
+            or datetime.strptime(
+                class_entry["start_time"], "%Y-%m-%d %H:%M:%S"
+            ) <= current_time
+        ):
+            continue
+
+        # Exclude classes the member is already registered for
+        if any(
+            entry["class_id"] == class_entry["class_id"]
+            for entry in registered_classes
+        ):
+            continue
+
+        # Check whether the class has available capacity
+        registration_count = sum(
+            1 for entry in mock_db.taking
+            if entry["class_id"] == class_entry["class_id"]
+        )
+
+        if registration_count < class_entry["capacity"]:
+            available_classes.append(class_entry)
+
+    return available_classes
+
+
+# Registers a member for a class
+def register_member_for_class(user_id, class_id):
+    selected_class = None
+
+    for class_entry in mock_db.classes:
+        if class_entry["class_id"] == class_id:
+            selected_class = class_entry
+            break
+
+    if selected_class is None or selected_class["status"] != "scheduled":
+        return "unavailable"
+
+    current_time = datetime.now()
+    selected_start = datetime.strptime(
+        selected_class["start_time"], "%Y-%m-%d %H:%M:%S"
+    )
+    selected_end = datetime.strptime(
+        selected_class["end_time"], "%Y-%m-%d %H:%M:%S"
+    )
+
+    if selected_start <= current_time:
+        return "unavailable"
+
+    registered_classes = get_taking(user_id)
+
+    # Check for duplicate registration and overlapping classes
+    for entry in registered_classes:
+        if entry["class_id"] == class_id:
+            return "already_registered"
+
+        for class_entry in mock_db.classes:
+            if class_entry["class_id"] == entry["class_id"]:
+                existing_start = datetime.strptime(
+                    class_entry["start_time"], "%Y-%m-%d %H:%M:%S"
+                )
+                existing_end = datetime.strptime(
+                    class_entry["end_time"], "%Y-%m-%d %H:%M:%S"
+                )
+
+                if selected_start < existing_end and selected_end > existing_start:
+                    return "overlap"
+
+    # Check class capacity
+    registration_count = sum(
+        1 for entry in mock_db.taking
+        if entry["class_id"] == class_id
+    )
+
+    if registration_count >= selected_class["capacity"]:
+        return "full"
+
+    mock_db.taking.append(
+        {
+            "user_id": user_id,
+            "class_id": class_id,
+        }
+    )
+
+    return "success"
