@@ -53,7 +53,10 @@ users = [
     },
 ]
 
-members = [{"user_id": 1}, {"user_id": 2}]
+members = [
+    {"user_id": 1, "date_of_birth": "2002-05-15"},
+    {"user_id": 2, "date_of_birth": "2001-09-22"},
+]
 
 trainers = [{"user_id": 3}, {"user_id": 4}]
 
@@ -71,6 +74,8 @@ health_metrics = [
         "user_id": 1,
         "weight": 78.5,
         "heart_rate": 72,
+        "body_fat_pct": 19.2,
+        "height_cm": 178,
         "recorded_at": "2026-11-20 09:30:00",
     },
     {
@@ -78,6 +83,8 @@ health_metrics = [
         "user_id": 1,
         "weight": 77.8,
         "heart_rate": 70,
+        "body_fat_pct": 18.9,
+        "height_cm": 178,
         "recorded_at": "2026-11-27 10:15:00",
     },
     {
@@ -85,6 +92,8 @@ health_metrics = [
         "user_id": 1,
         "weight": 77.2,
         "heart_rate": 68,
+        "body_fat_pct": 18.5,
+        "height_cm": 178,
         "recorded_at": "2026-12-04 08:45:00",
     },
     {
@@ -92,6 +101,8 @@ health_metrics = [
         "user_id": 2,
         "weight": 65.2,
         "heart_rate": 76,
+        "body_fat_pct": 25.1,
+        "height_cm": 165,
         "recorded_at": "2026-11-21 11:00:00",
     },
     {
@@ -99,6 +110,8 @@ health_metrics = [
         "user_id": 2,
         "weight": 64.8,
         "heart_rate": 74,
+        "body_fat_pct": 24.8,
+        "height_cm": 165,
         "recorded_at": "2026-11-28 11:30:00",
     },
     {
@@ -106,17 +119,17 @@ health_metrics = [
         "user_id": 2,
         "weight": 64.5,
         "heart_rate": 73,
+        "body_fat_pct": 24.5,
+        "height_cm": 165,
         "recorded_at": "2026-12-04 09:00:00",
     },
 ]
 
 goals = [
-    # Member 1
     {
         "goal_id": 1,
         "user_id": 1,
         "metric_type": "weight",
-        "goal_type": "decrease",
         "target_value": 75.0,
         "created_at": "2026-11-15 10:00:00",
         "status": "active",
@@ -125,7 +138,6 @@ goals = [
         "goal_id": 2,
         "user_id": 1,
         "metric_type": "heart_rate",
-        "goal_type": "decrease",
         "target_value": 65,
         "created_at": "2026-10-20 14:30:00",
         "status": "active",
@@ -134,17 +146,14 @@ goals = [
         "goal_id": 3,
         "user_id": 1,
         "metric_type": "weight",
-        "goal_type": "increase",
         "target_value": 80.0,
         "created_at": "2026-09-10 11:00:00",
         "status": "completed",
     },
-    # Member 2
     {
         "goal_id": 4,
         "user_id": 2,
         "metric_type": "weight",
-        "goal_type": "increase",
         "target_value": 70.0,
         "created_at": "2026-11-25 09:15:00",
         "status": "active",
@@ -153,7 +162,6 @@ goals = [
         "goal_id": 5,
         "user_id": 2,
         "metric_type": "heart_rate",
-        "goal_type": "decrease",
         "target_value": 68,
         "created_at": "2026-11-01 13:00:00",
         "status": "active",
@@ -162,13 +170,11 @@ goals = [
         "goal_id": 6,
         "user_id": 2,
         "metric_type": "weight",
-        "goal_type": "decrease",
         "target_value": 65.0,
         "created_at": "2026-08-15 16:30:00",
         "status": "completed",
     },
 ]
-
 
 # ========================================================================
 # CLASSES TABLES
@@ -178,34 +184,58 @@ goals = [
 classes = [
     {
         "class_id": 1,
-        "type": "personal training",
-        "scheduled_at": "2026-11-20 10:00:00"
+        "name": "Personal Training",
+        "session_type": "personal training",
+        "status": "completed",
+        "capacity": 1,
+        "start_time": "2026-11-20 10:00:00",
+        "end_time": "2026-11-20 11:00:00",
     },
     {
         "class_id": 2,
-        "type": "group fitness",
-        "scheduled_at": "2026-11-25 14:00:00"
+        "name": "Group Fitness",
+        "session_type": "group fitness",
+        "status": "completed",
+        "capacity": 20,
+        "start_time": "2026-11-25 14:00:00",
+        "end_time": "2026-11-25 15:00:00",
     },
     {
         "class_id": 3,
-        "type": "personal training",
-        "scheduled_at": "2026-12-06 11:00:00"
+        "name": "Personal Training",
+        "session_type": "personal training",
+        "status": "scheduled",
+        "capacity": 1,
+        "start_time": "2026-12-06 11:00:00",
+        "end_time": "2026-12-06 12:00:00",
     },
     {
         "class_id": 4,
-        "type": "group fitness",
-        "scheduled_at": "2026-12-08 15:00:00"
+        "name": "Group Fitness",
+        "session_type": "group fitness",
+        "status": "scheduled",
+        "capacity": 20,
+        "start_time": "2026-12-08 15:00:00",
+        "end_time": "2026-12-08 16:00:00",
     },
     {
         "class_id": 5,
-        "type": "group fitness",
-        "scheduled_at": "2026-11-28 09:00:00"
+        "name": "Group Fitness",
+        "session_type": "group fitness",
+        "status": "completed",
+        "capacity": 20,
+        "start_time": "2026-11-28 09:00:00",
+        "end_time": "2026-11-28 10:00:00",
     },
     {
         "class_id": 6,
-        "type": "personal training",
-        "scheduled_at": "2026-12-10 13:00:00"
-    }
+        "name": "Personal Training",
+        "session_type": "personal training",
+        "status": "scheduled",
+        "capacity": 1,
+        "start_time": "2026-12-10 13:00:00",
+        "end_time": "2026-12-10 14:00:00",
+    },
 ]
 
 # Relationship between users and classes
@@ -217,5 +247,5 @@ taking = [
     {"user_id": 1, "class_id": 4},
     {"user_id": 2, "class_id": 2},
     {"user_id": 2, "class_id": 5},
-    {"user_id": 2, "class_id": 6}
+    {"user_id": 2, "class_id": 6},
 ]
