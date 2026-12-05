@@ -112,6 +112,23 @@ def get_health_metric(user_id):
     return metrics
 
 
+# Returns the most recent health metric by date and time
+def get_latest_metric(user_id):
+    metrics = get_health_metric(user_id)
+
+    if not metrics:
+        return None
+
+    latest_metric = metrics[0]
+
+    for metric in metrics:
+        if metric["recorded_at"] > latest_metric["recorded_at"]:
+            latest_metric = metric
+
+    return latest_metric
+
+
+
 def insert_health_metric(user_id, weight, heart_rate):
     metric_id = mock_db.next_metric_id
 
@@ -139,6 +156,17 @@ def get_goals(user_id):
 
     for goal in mock_db.goals:
         if goal["user_id"] == user_id:
+            goals.append(goal)
+
+    return goals
+
+
+# Gets all of members goals from db and returns only the active ones
+def get_active_goals(user_id):
+    goals = []
+
+    for goal in get_goals(user_id):
+        if goal["status"] == "active":
             goals.append(goal)
 
     return goals

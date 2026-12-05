@@ -59,11 +59,7 @@ class Member(User):
             print("No health metrics recorded yet.")
             return
 
-        for metric in metrics:
-            print(
-                f"{metric['recorded_at']}: Weight: {metric['weight']} kg, "
-                f"Heart Rate: {metric['heart_rate']} bpm"
-            )
+        self.print_health_metrics(metrics)
 
     # Gets and displays all of members goals
     def view_all_goals(self):
@@ -76,11 +72,28 @@ class Member(User):
             print("No goals found.")
             return
 
-        for goal in goals:
+        self.print_goals(goals, True)
+
+    def print_session_entries(self, sessions):
+        if not sessions:
+            print("No sessions.")
+            return
+
+        for class_entry in sessions:
+            start_datetime = datetime.strptime(
+                class_entry["start_time"], "%Y-%m-%d %H:%M:%S"
+            )
+            end_datetime = datetime.strptime(
+                class_entry["end_time"], "%Y-%m-%d %H:%M:%S"
+            )
+
+            date = start_datetime.date()
+            start_time = start_datetime.strftime("%H:%M")
+            end_time = end_datetime.strftime("%H:%M")
+
             print(
-                f"{goal['created_at']}: "
-                f"{goal['metric_type'].capitalize()} {goal['goal_type']} to "
-                f"{goal['target_value']} - {goal['status'].capitalize()}"
+                f"[{date}] {start_time} - {end_time}: "
+                f"{class_entry['name']} ({class_entry['session_type'].capitalize()})"
             )
 
     # Gets and displays all upcoming sessions
@@ -94,16 +107,7 @@ class Member(User):
             print("No upcoming sessions.")
             return
 
-        for class_entry in upcoming_classes:
-            start_datetime = datetime.strptime(class_entry['start_time'], "%Y-%m-%d %H:%M:%S")
-            date = start_datetime.date()
-            start_time = start_datetime.time()
-            end_time = datetime.strptime(class_entry['end_time'], "%Y-%m-%d %H:%M:%S").time()
-
-            print(
-                f"[{date}] {start_time} - {end_time}: "
-                f"{class_entry["name"]} ({class_entry['session_type'].capitalize()})"
-            )
+        self.print_session_entries(upcoming_classes)
 
     # Gets and displays all past sessions
     def view_past_sessions(self):
@@ -116,37 +120,11 @@ class Member(User):
             print("No past sessions.")
             return
 
-        for class_entry in past_classes:
-            print(f"{class_entry['scheduled_at']}: {class_entry['type'].capitalize()}")
-
-    # Gets all of members health metrics from db and returns the most recent one by date and time
-    def get_latest_metric(self):
-        metrics = db.get_health_metric(self.user_id)
-
-        if not metrics:
-            return None
-
-        latest_metric = metrics[0]
-
-        for metric in metrics:
-            if metric["recorded_at"] > latest_metric["recorded_at"]:
-                latest_metric = metric
-
-        return latest_metric
-
-    # Gets all of members goals from db and returns only the active ones
-    def get_active_goals(self):
-        goals = []
-
-        for goal in db.get_goals(self.user_id):
-            if goal["status"] == "active":
-                goals.append(goal)
-
-        return goals
+        self.print_session_entries(past_classes)
 
     # Updates existing goal entry
     def update_goal(self):
-        goals = self.get_active_goals()
+        goals = db.get_active_goals(self.user_id)
 
         if not goals:
             print("\nNo active goals to update.")
@@ -247,6 +225,21 @@ class Member(User):
         else:
             print("\nFailed to update health metrics.")
 
+    def print_health_metrics(self, metrics):
+        if not metrics:
+            print("No metrics.")
+            return
+        
+        for metric in metrics:
+            print(
+                f"{metric['recorded_at']}: Weight: {metric['weight']} kg, "
+                f"Heart Rate: {metric['heart_rate']} bpm, "
+                f"Body Fat: {metric['body_fat_pct']}%, "
+                f"Height: {metric['height_cm']} cm"
+            )
+
+
+
     def view_profile(self):
         print("\nMember Profile")
         print("--------------")
@@ -256,21 +249,21 @@ class Member(User):
         print(f"Username: {self.username}")
         print(f"Date of birth: {self.dob}")
 
-        latest_metric = self.get_latest_metric()
+        latest_metric = db.get_latest_metric(self.user_id)
 
         if latest_metric is not None:
             print("\nLatest Health Metrics")
             print("---------------------")
-            print(f"Weight: {latest_metric['weight']} kg")
-            print(f"Heart Rate: {latest_metric['heart_rate']} bpm")
-            print(f"Recorded At: {latest_metric['recorded_at']}")
+
+            self.print_health_metrics([latest_metric])
+
         else:
             print("\nNo health metrics recorded yet.")
 
         print("\nActive Goals")
         print("------------")
 
-        goals = self.get_active_goals()
+        goals = db.get_active_goals(self.user_id)
 
         if goals:
             for goal in goals:
@@ -301,10 +294,26 @@ class Member(User):
             print("\nInvalid option. Please try again.")
 
     # Prints goals from provided list in specific format
-    def view_goals(self, goals):
+    def print_goals(self, goals, show_status=False):
         if goals:
             for goal in goals:
-                print(f"{goal['goal_type'].capitalize()}: {goal['target_value']}")
+                metric = None
+                if goal["goal_type"].upper() == "WEIGHT":
+                    metric = "kg"
+                else:
+                    metric = "bpm"
+
+                if not show_status:
+                    print(
+                        f"{goal['goal_type'].capitalize()}: {goal['target_value']} {metric}"
+                    )
+
+                # Print with status (active/complete)
+                else:
+                    print(
+                        f"{goal['goal_type'].capitalize()}: ",
+                        f"{goal['target_value']} {metric} [{goal['status'].upper()}]",
+                    )
         else:
             print("No goals.")
 
@@ -314,14 +323,14 @@ class Member(User):
         print("----------------")
 
         # Latest health metrics
-        latest_metric = self.get_latest_metric()
+        latest_metric = db.get_latest_metric(self.user_id)
 
         print("\nLatest Health Statistics")
         print("------------------------")
 
         if latest_metric is not None:
-            print(f"Weight: {latest_metric['weight']} kg")
-            print(f"Heart Rate: {latest_metric['heart_rate']} bpm")
+            self.print_health_metrics([latest_metric])
+
         else:
             print("No health metrics recorded yet.")
 
@@ -329,8 +338,8 @@ class Member(User):
         print("\nActive Goals")
         print("------------")
 
-        goals = self.get_active_goals()
-        self.view_goals(goals)
+        goals = db.get_active_goals(self.user_id)
+        self.print_goals(goals)
 
         # Past class count
         past_classes = db.get_past_classes(self.user_id)
