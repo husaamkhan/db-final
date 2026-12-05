@@ -200,7 +200,7 @@ def get_upcoming_classes(user_id):
             if (
                 entry["class_id"] == class_entry["class_id"]
                 and datetime.strptime(
-                    class_entry["scheduled_at"], "%Y-%m-%d %H:%M:%S"
+                    class_entry["start_time"], "%Y-%m-%d %H:%M:%S"
                 ) > current_time
             ):
                 upcoming_classes.append(class_entry)
@@ -219,7 +219,7 @@ def get_past_classes(user_id):
             if (
                 entry["class_id"] == class_entry["class_id"]
                 and datetime.strptime(
-                    class_entry["scheduled_at"], "%Y-%m-%d %H:%M:%S"
+                    class_entry["end_time"], "%Y-%m-%d %H:%M:%S"
                 ) < current_time
             ):
                 past_classes.append(class_entry)

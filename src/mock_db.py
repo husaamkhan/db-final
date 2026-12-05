@@ -129,7 +129,7 @@ goals = [
     {
         "goal_id": 1,
         "user_id": 1,
-        "metric_type": "weight",
+        "goal_type": "weight",
         "target_value": 75.0,
         "created_at": "2026-11-15 10:00:00",
         "status": "active",
@@ -137,7 +137,7 @@ goals = [
     {
         "goal_id": 2,
         "user_id": 1,
-        "metric_type": "heart_rate",
+        "goal_type": "heart_rate",
         "target_value": 65,
         "created_at": "2026-10-20 14:30:00",
         "status": "active",
@@ -145,7 +145,7 @@ goals = [
     {
         "goal_id": 3,
         "user_id": 1,
-        "metric_type": "weight",
+        "goal_type": "weight",
         "target_value": 80.0,
         "created_at": "2026-09-10 11:00:00",
         "status": "completed",
@@ -153,7 +153,7 @@ goals = [
     {
         "goal_id": 4,
         "user_id": 2,
-        "metric_type": "weight",
+        "goal_type": "weight",
         "target_value": 70.0,
         "created_at": "2026-11-25 09:15:00",
         "status": "active",
@@ -161,7 +161,7 @@ goals = [
     {
         "goal_id": 5,
         "user_id": 2,
-        "metric_type": "heart_rate",
+        "goal_type": "heart_rate",
         "target_value": 68,
         "created_at": "2026-11-01 13:00:00",
         "status": "active",
@@ -169,7 +169,7 @@ goals = [
     {
         "goal_id": 6,
         "user_id": 2,
-        "metric_type": "weight",
+        "goal_type": "weight",
         "target_value": 65.0,
         "created_at": "2026-08-15 16:30:00",
         "status": "completed",

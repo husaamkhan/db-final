@@ -16,6 +16,9 @@ class User:
 
 
 class Member(User):
+    def __init(self, dob):
+        self.dob = dob
+
     def run(self):
         while True:
             self.view_dashboard()
@@ -29,7 +32,7 @@ class Member(User):
 
             if choice == "1":
                 self.view_profile()
-                continue # Don't wait for input at end of while loop         
+                continue  # Don't wait for input at end of while loop
             elif choice == "2":
                 self.view_metric_history()
             elif choice == "3":
@@ -92,7 +95,15 @@ class Member(User):
             return
 
         for class_entry in upcoming_classes:
-            print(f"{class_entry['scheduled_at']}: {class_entry['type'].capitalize()}")
+            start_datetime = datetime.strptime(class_entry['start_time'], "%Y-%m-%d %H:%M:%S")
+            date = start_datetime.date()
+            start_time = start_datetime.time()
+            end_time = datetime.strptime(class_entry['end_time'], "%Y-%m-%d %H:%M:%S").time()
+
+            print(
+                f"[{date}] {start_time} - {end_time}: "
+                f"{class_entry["name"]} ({class_entry['session_type'].capitalize()})"
+            )
 
     # Gets and displays all past sessions
     def view_past_sessions(self):
@@ -243,6 +254,7 @@ class Member(User):
         print(f"Last Name: {self.last_name}")
         print(f"E-Mail: {self.email}")
         print(f"Username: {self.username}")
+        print(f"Date of birth: {self.dob}")
 
         latest_metric = self.get_latest_metric()
 
@@ -288,6 +300,14 @@ class Member(User):
         else:
             print("\nInvalid option. Please try again.")
 
+    # Prints goals from provided list in specific format
+    def view_goals(self, goals):
+        if goals:
+            for goal in goals:
+                print(f"{goal['goal_type'].capitalize()}: {goal['target_value']}")
+        else:
+            print("No goals.")
+
     # Displays member dashboard information
     def view_dashboard(self):
         print("\nMember Dashboard")
@@ -310,15 +330,7 @@ class Member(User):
         print("------------")
 
         goals = self.get_active_goals()
-
-        if goals:
-            for goal in goals:
-                print(
-                    f"{goal['metric_type'].capitalize()}: "
-                    f"{goal['goal_type']} to {goal['target_value']}"
-                )
-        else:
-            print("No active goals.")
+        self.view_goals(goals)
 
         # Past class count
         past_classes = db.get_past_classes(self.user_id)
