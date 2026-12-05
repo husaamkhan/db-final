@@ -111,11 +111,21 @@ def insert_member(username, password, first_name, last_name, email, dob):
     return True
 
 
-def update_name(user_id, first_name, last_name):
+# Updates user details
+def update_user(user_id, **updates):
     for user in mock_db.users:
         if user["user_id"] == user_id:
-            user["first_name"] = first_name
-            user["last_name"] = last_name
+            user.update(updates)
+            return True
+
+    return False
+
+
+# Updates member details
+def update_member(user_id, **updates):
+    for member in mock_db.members:
+        if member["user_id"] == user_id:
+            member.update(updates)
             return True
 
     return False

@@ -27,13 +27,14 @@ class Member(User):
             print("2. View Metric History")
             print("3. View All Goals")
             print("4. View All Past Sessions")
-            print("5. Logout")
+            print("5. Update Profile")
+            print("6. Logout")
 
             choice = input("\nSelect an option: ")
 
             if choice == "1":
                 self.view_profile()
-                continue  # Don't wait for input at end of while loop
+                continue # Don't wait for input at end of while loop
             elif choice == "2":
                 self.view_metric_history()
             elif choice == "3":
@@ -41,12 +42,12 @@ class Member(User):
             elif choice == "4":
                 self.view_past_sessions()
             elif choice == "5":
+                self.update_profile()
+            elif choice == "6":
                 break
             else:
                 print("\nInvalid option. Please try again.")
 
-            # Wait for input so that user can see the result at the bottom of
-            # the output
             input("\nPress Enter to continue...")
 
     # Gets and displays all of members health metrics
@@ -122,6 +123,57 @@ class Member(User):
             return
 
         self.print_session_entries(past_classes)
+
+    # Updates member's personal details
+    def update_profile(self):
+        while True:
+            print("\nUpdate Profile")
+            print("--------------")
+            print("1. First Name")
+            print("2. Last Name")
+            print("3. Email")
+            print("4. Date of Birth")
+            print("5. Back")
+
+            choice = input("\nSelect an option: ")
+
+            if choice == "1":
+                value = input("Enter new first name: ")
+                if db.update_user(self.user_id, first_name=value):
+                    self.first_name = value
+                    print("\nFirst name updated successfully!")
+
+            elif choice == "2":
+                value = input("Enter new last name: ")
+                if db.update_user(self.user_id, last_name=value):
+                    self.last_name = value
+                    print("\nLast name updated successfully!")
+
+            elif choice == "3":
+                value = input("Enter new email: ")
+                if db.update_user(self.user_id, email=value):
+                    self.email = value
+                    print("\nEmail updated successfully!")
+
+            elif choice == "4":
+                value = input("Enter new date of birth (YYYY-MM-DD): ")
+
+                try:
+                    datetime.strptime(value, "%Y-%m-%d")
+                except ValueError:
+                    print("\nInvalid date. Please use YYYY-MM-DD.")
+                    continue
+
+                # Dob stored in member, not user
+                if db.update_member(self.user_id, date_of_birth=value):
+                    self.dob = value
+                    print("\nDate of birth updated successfully!")
+
+            elif choice == "5":
+                break
+
+            else:
+                print("\nInvalid option. Please try again.")
 
     # Updates existing goal entry
     def update_goal(self):
