@@ -59,7 +59,31 @@ def validate_credentials(username, password):
     return user
 
 
-def insert_member(username, password, first_name, last_name, email):
+def get_member(user_id):
+    for member in mock_db.members:
+        if member["user_id"] == user_id:
+            return member
+
+    return None
+
+
+def get_trainer(user_id):
+    for trainer in mock_db.trainers:
+        if trainer["user_id"] == user_id:
+            return trainer
+
+    return None
+
+
+def get_admin(user_id):
+    for admin in mock_db.admins:
+        if admin["user_id"] == user_id:
+            return admin
+
+    return None
+
+
+def insert_member(username, password, first_name, last_name, email, dob):
     if get_user_by_username(username) is not None:
         print("Username taken!")
         return False
@@ -81,7 +105,7 @@ def insert_member(username, password, first_name, last_name, email):
         }
     )
 
-    mock_db.members.append({"user_id": user_id})
+    mock_db.members.append({"user_id": user_id, "date_of_birth": dob})
 
     mock_db.next_user_id += 1
     return True
@@ -129,7 +153,7 @@ def get_latest_metric(user_id):
 
 
 
-def insert_health_metric(user_id, weight, heart_rate):
+def insert_health_metric(user_id, weight, heart_rate, body_fat_pct, height_cm):
     metric_id = mock_db.next_metric_id
 
     mock_db.health_metrics.append(
@@ -138,6 +162,8 @@ def insert_health_metric(user_id, weight, heart_rate):
             "user_id": user_id,
             "weight": weight,
             "heart_rate": heart_rate,
+            "body_fat_pct": body_fat_pct,
+            "height_cm": height_cm,
             "recorded_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         }
     )
@@ -172,14 +198,13 @@ def get_active_goals(user_id):
     return goals
 
 
-def insert_goal(user_id, metric_type, goal_type, target_value):
+def insert_goal(user_id, goal_type, target_value):
     goal_id = mock_db.next_goal_id
 
     mock_db.goals.append(
         {
             "goal_id": goal_id,
             "user_id": user_id,
-            "metric_type": metric_type,
             "goal_type": goal_type,
             "target_value": target_value,
             "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -191,10 +216,9 @@ def insert_goal(user_id, metric_type, goal_type, target_value):
     return True
 
 
-def update_goal(user_id, goal_id, metric_type, goal_type, target_value):
+def update_goal(user_id, goal_id, goal_type, target_value):
     for goal in mock_db.goals:
         if goal["goal_id"] == goal_id and goal["user_id"] == user_id:
-            goal["metric_type"] = metric_type
             goal["goal_type"] = goal_type
             goal["target_value"] = target_value
             return True

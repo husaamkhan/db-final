@@ -16,7 +16,8 @@ class User:
 
 
 class Member(User):
-    def __init(self, dob):
+    def __init__(self, user_id, username, email, first_name, last_name, dob):
+        super().__init__(user_id, username, email, first_name, last_name)
         self.dob = dob
 
     def run(self):
@@ -134,11 +135,7 @@ class Member(User):
         print("-----------------------")
 
         # Display list of goals, user picks by list item number
-        for index, goal in enumerate(goals, start=1):
-            print(
-                f"{index}. {goal['metric_type'].capitalize()}: "
-                f"{goal['goal_type']} to {goal['target_value']}"
-            )
+        self.print_goals(goals, numbered=True)
 
         try:
             choice = int(input("\nSelect a goal: "))
@@ -152,14 +149,9 @@ class Member(User):
         goal = goals[choice - 1]
 
         # Get goal data from user
-        metric_type = input("Metric type (weight/heart_rate): ").lower()
-        if metric_type not in ["weight", "heart_rate"]:
+        goal_type = input("Metric type (weight/heart_rate): ").lower()
+        if goal_type not in ["weight", "heart_rate"]:
             print("\nInvalid metric type.")
-            return
-
-        goal_type = input("Goal type (increase/decrease): ").lower()
-        if goal_type not in ["increase", "decrease"]:
-            print("\nInvalid goal type.")
             return
 
         try:
@@ -172,9 +164,7 @@ class Member(User):
             return
 
         # Update goal in db
-        if db.update_goal(
-            self.user_id, goal["goal_id"], metric_type, goal_type, target_value
-        ):
+        if db.update_goal(self.user_id, goal["goal_id"], goal_type, target_value):
             print("\nGoal updated successfully!")
         else:
             print("\nFailed to update goal.")
@@ -182,14 +172,9 @@ class Member(User):
     # Gets new goal data from user and adds to db
     def add_goal(self):
         # Get goal data from user
-        metric_type = input("\nMetric type (weight/heart_rate): ").lower()
-        if metric_type not in ["weight", "heart_rate"]:
+        goal_type = input("\nMetric type (weight/heart_rate): ").lower()
+        if goal_type not in ["weight", "heart_rate"]:
             print("\nInvalid metric type.")
-            return
-
-        goal_type = input("Goal type (increase/decrease): ").lower()
-        if goal_type not in ["increase", "decrease"]:
-            print("\nInvalid goal type.")
             return
 
         try:
@@ -202,7 +187,7 @@ class Member(User):
             return
 
         # Insert goal data in db
-        if db.insert_goal(self.user_id, metric_type, goal_type, target_value):
+        if db.insert_goal(self.user_id, goal_type, target_value):
             print("\nGoal added successfully!")
         else:
             print("\nFailed to add goal.")
@@ -212,15 +197,26 @@ class Member(User):
         try:
             weight = float(input("\nEnter weight (kg): "))
             heart_rate = int(input("Enter heart rate (bpm): "))
+            body_fat_pct = float(input("Enter body fat percentage (%): "))
+            height_cm = float(input("Enter height (cm): "))
 
-            if weight <= 0 or heart_rate <= 0:
-                print("\nMeasurements must be positive.")
+            if (
+                weight <= 0
+                or heart_rate <= 0
+                or body_fat_pct < 0
+                or body_fat_pct > 100
+                or height_cm <= 0
+            ):
+                print("\nInvalid measurements.")
                 return
+
         except ValueError:
             print("\nInvalid measurement.")
             return
 
-        if db.insert_health_metric(self.user_id, weight, heart_rate):
+        if db.insert_health_metric(
+            self.user_id, weight, heart_rate, body_fat_pct, height_cm
+        ):
             print("\nHealth metrics updated successfully!")
         else:
             print("\nFailed to update health metrics.")
@@ -229,7 +225,7 @@ class Member(User):
         if not metrics:
             print("No metrics.")
             return
-        
+
         for metric in metrics:
             print(
                 f"{metric['recorded_at']}: Weight: {metric['weight']} kg, "
@@ -237,8 +233,6 @@ class Member(User):
                 f"Body Fat: {metric['body_fat_pct']}%, "
                 f"Height: {metric['height_cm']} cm"
             )
-
-
 
     def view_profile(self):
         print("\nMember Profile")
@@ -266,10 +260,7 @@ class Member(User):
         goals = db.get_active_goals(self.user_id)
 
         if goals:
-            for goal in goals:
-                print(
-                    f"{goal['metric_type'].capitalize()}: {goal['goal_type']} to {goal['target_value']}"
-                )
+            self.print_goals(goals)
         else:
             print("No active goals.")
 
@@ -294,7 +285,8 @@ class Member(User):
             print("\nInvalid option. Please try again.")
 
     # Prints goals from provided list in specific format
-    def print_goals(self, goals, show_status=False):
+    def print_goals(self, goals, show_status=False, numbered=False):
+        counter = 1
         if goals:
             for goal in goals:
                 metric = None
@@ -303,17 +295,22 @@ class Member(User):
                 else:
                     metric = "bpm"
 
+                line = ""
                 if not show_status:
-                    print(
-                        f"{goal['goal_type'].capitalize()}: {goal['target_value']} {metric}"
-                    )
+                    line = f"{goal['goal_type'].capitalize()}: {goal['target_value']} {metric}"
 
                 # Print with status (active/complete)
                 else:
-                    print(
-                        f"{goal['goal_type'].capitalize()}: ",
-                        f"{goal['target_value']} {metric} [{goal['status'].upper()}]",
+                    line = (
+                        f"{goal['goal_type'].capitalize()}: "
+                        f"{goal['target_value']} {metric} [{goal['status'].upper()}]"
                     )
+
+                if numbered:
+                    line = f"{counter}. {line}"
+                    counter += 1
+
+                print(line)
         else:
             print("No goals.")
 

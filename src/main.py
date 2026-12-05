@@ -20,11 +20,20 @@ def login():
             print("\nInvalid username or password. Please try again.")
             continue
 
-        role = db.get_user_role(user_data["user_id"])
+        # Determine user role and extract user specific data (e.g date of birth)
+        role = Role.MEMBER
+        role_specific_data = db.get_member(user_data["user_id"])
+        if not role_specific_data:
+            role = Role.TRAINER
+            role_specific_data = db.get_trainer(user_data["user_id"])
 
-        if role is None:
-            print("\nUnable to determine user role.")
-            continue
+            if not role_specific_data:
+                role = Role.ADMIN
+                role_specific_data = db.get_admin(user_data["user_id"])
+                
+                if not role_specific_data:
+                    print("Could not determine user role!")
+                    return None
 
         print(f"\nWelcome, {username}!")
         print(f"Role: {role.value.capitalize()}")
@@ -36,6 +45,7 @@ def login():
                 user_data["email"],
                 user_data["first_name"],
                 user_data["last_name"],
+                role_specific_data["date_of_birth"]
             )
 
         elif role == Role.TRAINER:
@@ -105,7 +115,7 @@ def register():
         print("\nAll fields are required.")
         return
 
-    if db.insert_member(username, password, first_name, last_name, email):
+    if db.insert_member(username, password, first_name, last_name, email, dob):
         print("\nRegistration successful!")
     else:
         print("\nRegistration failed.")
