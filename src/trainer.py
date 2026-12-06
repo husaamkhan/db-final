@@ -1,5 +1,6 @@
 from datetime import date, time
 
+from member import *
 from user import *
 
 
@@ -17,11 +18,13 @@ class Trainer(User):
             if choice == "1":
                 self.modify_availability()
             elif choice == "2":
-                pass
+                self.lookup_member()
             elif choice == "3":
                 break
             else:
                 print("\nInvalid option. Please try again.")
+
+            input("\nPress Enter to continue...")
 
     def view_dashboard(self):
         self.view_availability()
@@ -330,3 +333,55 @@ class Trainer(User):
             print("\nAvailability deleted successfully.")
         else:
             print("\nUnable to delete availability.")
+
+    def lookup_member(self):
+        print("\nMember Lookup")
+        print("-------------")
+
+        first_name = input("\nEnter member's first name: ").strip()
+        last_name = input("Enter member's last name: ").strip()
+
+        members = db.get_members_by_name(first_name, last_name)
+
+        if not members:
+            print("\nNo matching members found.")
+            return
+
+        print("\nMatching Members")
+        print("----------------")
+
+        for index, member in enumerate(members, start=1):
+            print(f"{index}. {member['first_name']} {member['last_name']}")
+
+        try:
+            choice = int(input("\nSelect a member (0 to go back): "))
+
+            if choice == 0:
+                return
+
+            if choice < 1 or choice > len(members):
+                print("\nInvalid selection.")
+                return
+
+        except ValueError:
+            print("\nInvalid selection.")
+            return
+
+        selected_member = members[choice - 1]
+
+        role_specific_data = db.get_member(selected_member["user_id"])
+
+        if role_specific_data is None:
+            print("\nUnable to retrieve member profile.")
+            return
+
+        member = Member(
+            selected_member["user_id"],
+            selected_member["username"],
+            selected_member["email"],
+            selected_member["first_name"],
+            selected_member["last_name"],
+            role_specific_data["date_of_birth"],
+        )
+
+        member.print_profile()

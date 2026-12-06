@@ -8,6 +8,22 @@ from user_roles import Role
 # ========================================================================
 
 
+def get_members_by_name(first_name, last_name):
+    matching_members = []
+
+    for user in mock_db.users:
+        if (
+            user["first_name"].lower() == first_name.lower()
+            and user["last_name"].lower() == last_name.lower()
+        ):
+            for member in mock_db.members:
+                if member["user_id"] == user["user_id"]:
+                    matching_members.append(user)
+                    break
+
+    return matching_members
+
+
 def get_user_by_email(email):
     for user in mock_db.users:
         if user["email"].lower() == email.lower():
