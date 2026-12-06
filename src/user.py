@@ -55,7 +55,7 @@ class Member(User):
                 print("\nInvalid option. Please try again.")
 
             input("\nPress Enter to continue...")
-
+            
     # Displays upcoming sessions and allows member to cancel a booking
     def cancel_booking(self):
         sessions = db.get_upcoming_classes(self.user_id)
@@ -110,6 +110,7 @@ class Member(User):
             else:
                 print("\nInvalid option. Please try again.")
 
+
     # Displays available group fitness classes and registers member
     def register_group_fitness(self):
         available_classes = db.get_available_group_fitness_classes(self.user_id)
@@ -139,7 +140,9 @@ class Member(User):
 
         selected_class = available_classes[choice - 1]
 
-        result = db.register_member_for_class(self.user_id, selected_class["class_id"])
+        result = db.register_member_for_class(
+            self.user_id, selected_class["class_id"]
+        )
 
         if result == "success":
             print("\nSuccessfully registered for the class!")
@@ -178,15 +181,13 @@ class Member(User):
 
         self.print_goals(goals, True)
 
-    def print_session_entries(
-        self, sessions, numbered=False, starting=1, show_date=True, trainers=None
-    ):
+    def print_session_entries(self, sessions, numbered=False):
         if not sessions:
             print("No sessions.")
             return
 
-        counter = starting
-        for index, class_entry in enumerate(sessions):
+        counter = 1
+        for class_entry in sessions:
             start_datetime = datetime.strptime(
                 class_entry["start_time"], "%Y-%m-%d %H:%M:%S"
             )
@@ -198,21 +199,12 @@ class Member(User):
             start_time = start_datetime.strftime("%H:%M")
             end_time = end_datetime.strftime("%H:%M")
 
-            line = ""
-
-            if show_date:
-                line += f"[{date}] "
-
-            line += (
-                f"{start_time} - {end_time}: "
-                f"{class_entry['name']} ({class_entry['session_type'].capitalize()})"
-            )
-
-            if trainers is not None:
-                line += f" - Trainer: {trainers[index]}"
-
-            line += f" - Room {class_entry['room_number']}"
-
+            line = (
+                f"[{date}] {start_time} - {end_time}: "
+                f"{class_entry['name']} ({class_entry['session_type'].capitalize()}) "
+                f"- Room {class_entry['room_number']}"
+                )
+            
             if numbered:
                 line = f"{counter}. {line}"
                 counter += 1
