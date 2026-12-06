@@ -1,3 +1,5 @@
+from datetime import date, time
+
 from user import *
 
 
@@ -56,7 +58,9 @@ class Trainer(User):
             end_datetime = session["end_time"]
 
             date = start_datetime.strftime("%Y-%m-%d")
-            time = f"{start_datetime.strftime('%H:%M')} - {end_datetime.strftime('%H:%M')}"
+            time = (
+                f"{start_datetime.strftime('%H:%M')} - {end_datetime.strftime('%H:%M')}"
+            )
 
             session_type = session["session_type"].upper()
             members = db.get_class_members(session["class_id"])
@@ -72,6 +76,63 @@ class Trainer(User):
                     print(f"\n- {member['first_name']} {member['last_name']}")
             else:
                 print("\n- None")
+
+    # Checks whether a proposed availability overlaps with an existing entry
+    def has_availability_conflict(
+        self,
+        is_recurring,
+        day_of_week,
+        specific_date,
+        start_time,
+        end_time,
+        availability_id=None,
+    ):
+        if isinstance(specific_date, str):
+            specific_date = date.fromisoformat(specific_date)
+
+        if isinstance(start_time, str):
+            start_time = time.fromisoformat(start_time)
+
+        if isinstance(end_time, str):
+            end_time = time.fromisoformat(end_time)
+
+        availabilities = db.get_specific_trainer_availability(self.user_id)
+
+        for availability in availabilities:
+            # Skip the availability currently being updated
+            if availability["availability_id"] == availability_id:
+                continue
+
+            existing_recurring = availability["is_recurring"]
+            existing_date = availability["specific_date"]
+            existing_day = availability["day_of_week"]
+
+            # Check whether the two availabilities apply to the same day
+            if is_recurring and existing_recurring:
+                same_day = day_of_week == existing_day
+
+            elif not is_recurring and not existing_recurring:
+                same_day = specific_date == existing_date
+
+            elif is_recurring:
+                specific_day = (existing_date.weekday() + 1) % 7
+                same_day = day_of_week == specific_day
+
+            else:
+                proposed_day = (specific_date.weekday() + 1) % 7
+                same_day = proposed_day == existing_day
+
+            if not same_day:
+                continue
+
+            existing_start = availability["start_time"]
+            existing_end = availability["end_time"]
+
+            # Check whether the time ranges overlap
+            if start_time < existing_end and end_time > existing_start:
+                return True
+
+        return False
 
     def modify_availability(self):
         while True:
@@ -162,6 +223,10 @@ class Trainer(User):
         if not availability_data:
             return
 
+        if self.has_availability_conflict(*availability_data):
+            print("\nThis availability overlaps with an existing entry.")
+            return
+
         result = db.insert_trainer_availability(
             self.user_id,
             *availability_data,
@@ -208,6 +273,13 @@ class Trainer(User):
         if not availability_data:
             return
 
+        if self.has_availability_conflict(
+            *availability_data,
+            availability_id=selected_availability["availability_id"],
+        ):
+            print("\nThis availability overlaps with an existing entry.")
+            return
+
         # Update availability in db
         result = db.update_trainer_availability(
             selected_availability["availability_id"],
@@ -218,3 +290,43 @@ class Trainer(User):
             print("\nAvailability updated successfully.")
         else:
             print("\nUnable to update availability.")
+
+    def delete_availability(self):
+        availabilities = db.get_specific_trainer_availability(self.user_id)
+
+        if not availabilities:
+            print("\nNo availability entries to delete.")
+            return
+
+        # Display current availabilities
+        availabilities = self.print_availability_entries(
+            availabilities,
+            numbered=True,
+        )
+
+        # User picks availability to delete
+        try:
+            choice = int(input("\nSelect availability to delete (0 to go back): "))
+
+            if choice == 0:
+                return
+
+            if choice < 1 or choice > len(availabilities):
+                print("\nInvalid selection.")
+                return
+
+        except ValueError:
+            print("\nInvalid selection.")
+            return
+
+        selected_availability = availabilities[choice - 1]
+
+        # Delete availability from db
+        result = db.delete_trainer_availability(
+            selected_availability["availability_id"],
+        )
+
+        if result:
+            print("\nAvailability deleted successfully.")
+        else:
+            print("\nUnable to delete availability.")

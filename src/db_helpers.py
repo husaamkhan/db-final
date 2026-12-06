@@ -676,3 +676,12 @@ def insert_trainer_availability(
     mock_db.next_availability_id += 1
 
     return True
+
+
+def delete_trainer_availability(availability_id):
+    for index, availability in enumerate(mock_db.trainer_availabilities):
+        if availability["availability_id"] == availability_id:
+            del mock_db.trainer_availabilities[index]
+            return True
+
+    return False
