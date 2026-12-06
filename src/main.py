@@ -1,6 +1,9 @@
 import re
 
 import db_helpers as db
+from admin import *
+from member import *
+from trainer import *
 from user import *
 from user_roles import *
 
