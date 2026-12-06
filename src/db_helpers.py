@@ -266,12 +266,20 @@ def insert_goal(user_id, goal_type, target_value):
     return True
 
 
-def update_goal(user_id, goal_id, goal_type, target_value):
+def update_goal(user_id, goal_id, goal_type=None, target_value=None, status=None):
     for goal in mock_db.goals:
         if goal["goal_id"] == goal_id and goal["user_id"] == user_id:
-            goal["goal_type"] = goal_type
-            goal["target_value"] = target_value
+            if goal_type is not None:
+                goal["goal_type"] = goal_type
+
+            if target_value is not None:
+                goal["target_value"] = target_value
+
+            if status is not None:
+                goal["status"] = status
+
             return True
+
     return False
 
 

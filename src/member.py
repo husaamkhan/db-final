@@ -567,8 +567,65 @@ class Member(User):
             else:
                 print("\nInvalid option. Please try again.")
 
+    def update_goals(self):
+        while True:
+            print("\nUpdate Goals")
+            print("------------")
+            print("1. Mark a Goal as Complete")
+            print("2. Modify Goal")
+            print("3. Back")
+
+            choice = input("\nSelect an option: ")
+
+            if choice == "1":
+                self.complete_goal()
+            elif choice == "2":
+                self.modify_goal()
+            elif choice == "3":
+                break
+            else:
+                print("\nInvalid option. Please try again.")
+
+    # Marks an active goal as complete
+    def complete_goal(self):
+        goals = db.get_active_goals(self.user_id)
+
+        if not goals:
+            print("\nNo active goals to complete.")
+            return
+
+        print("\nSelect a Goal to Complete")
+        print("-------------------------")
+
+        self.print_goals(goals, numbered=True)
+
+        try:
+            choice = int(input("\nSelect a goal (0 to go back): "))
+
+            if choice == 0:
+                return
+
+            if choice < 1 or choice > len(goals):
+                print("\nInvalid option.")
+                return
+
+        except ValueError:
+            print("\nInvalid option.")
+            return
+
+        goal = goals[choice - 1]
+
+        if db.update_goal(
+            self.user_id,
+            goal["goal_id"],
+            status="complete",
+        ):
+            print("\nGoal marked as complete!")
+        else:
+            print("\nFailed to complete goal.")
+
     # Updates existing goal entry
-    def update_goal(self):
+    def modify_goal(self):
         goals = db.get_active_goals(self.user_id)
 
         if not goals:
@@ -712,7 +769,7 @@ class Member(User):
 
         print("\nProfile Options")
         print("---------------")
-        print("1. Update Goal")
+        print("1. Update Goals")
         print("2. Add Goal")
         print("3. Update Health Metrics")
         print("4. Back")
@@ -720,7 +777,7 @@ class Member(User):
         choice = input("\nSelect an option: ")
 
         if choice == "1":
-            self.update_goal()
+            self.update_goals()
         elif choice == "2":
             self.add_goal()
         elif choice == "3":
