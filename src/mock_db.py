@@ -1,8 +1,8 @@
 # Next IDs are for mocking autoincrement
-next_user_id    = 6
-next_goal_id    = 7
-next_metric_id  = 7
-next_class_id   = 11
+next_user_id = 6
+next_goal_id = 7
+next_metric_id = 7
+next_class_id = 11
 
 
 # ========================================================================
@@ -188,7 +188,7 @@ classes = [
         "session_type": "personal training",
         "status": "completed",
         "capacity": 1,
-        "room_number": 104,
+        "room_id": 104,
         "start_time": "2026-11-20 10:00:00",
         "end_time": "2026-11-20 11:00:00",
     },
@@ -198,7 +198,7 @@ classes = [
         "session_type": "group fitness",
         "status": "completed",
         "capacity": 20,
-        "room_number": 108,
+        "room_id": 108,
         "start_time": "2026-11-25 14:00:00",
         "end_time": "2026-11-25 15:00:00",
     },
@@ -208,7 +208,7 @@ classes = [
         "session_type": "personal training",
         "status": "scheduled",
         "capacity": 1,
-        "room_number": 102,
+        "room_id": 102,
         "start_time": "2026-12-06 11:00:00",
         "end_time": "2026-12-06 12:00:00",
     },
@@ -218,7 +218,7 @@ classes = [
         "session_type": "group fitness",
         "status": "scheduled",
         "capacity": 20,
-        "room_number": 108,
+        "room_id": 108,
         "start_time": "2026-12-08 15:00:00",
         "end_time": "2026-12-08 16:00:00",
     },
@@ -228,7 +228,7 @@ classes = [
         "session_type": "group fitness",
         "status": "completed",
         "capacity": 20,
-        "room_number": 106,
+        "room_id": 106,
         "start_time": "2026-11-28 09:00:00",
         "end_time": "2026-11-28 10:00:00",
     },
@@ -238,7 +238,7 @@ classes = [
         "session_type": "personal training",
         "status": "scheduled",
         "capacity": 1,
-        "room_number": 105,
+        "room_id": 105,
         "start_time": "2026-12-10 13:00:00",
         "end_time": "2026-12-10 14:00:00",
     },
@@ -248,7 +248,7 @@ classes = [
         "session_type": "group fitness",
         "status": "scheduled",
         "capacity": 20,
-        "room_number": 107,
+        "room_id": 107,
         "start_time": "2026-12-07 09:00:00",
         "end_time": "2026-12-07 10:00:00",
     },
@@ -258,7 +258,7 @@ classes = [
         "session_type": "group fitness",
         "status": "scheduled",
         "capacity": 20,
-        "room_number": 109,
+        "room_id": 109,
         "start_time": "2026-12-09 17:00:00",
         "end_time": "2026-12-09 18:00:00",
     },
@@ -268,7 +268,7 @@ classes = [
         "session_type": "group fitness",
         "status": "scheduled",
         "capacity": 20,
-        "room_number": 106,
+        "room_id": 106,
         "start_time": "2026-12-11 12:00:00",
         "end_time": "2026-12-11 13:00:00",
     },
@@ -278,7 +278,7 @@ classes = [
         "session_type": "group fitness",
         "status": "scheduled",
         "capacity": 2,
-        "room_number": 110,
+        "room_id": 110,
         "start_time": "2026-12-13 14:00:00",
         "end_time": "2026-12-13 15:00:00",
     },
@@ -294,4 +294,69 @@ taking = [
     {"user_id": 2, "class_id": 2},
     {"user_id": 2, "class_id": 5},
     {"user_id": 2, "class_id": 6},
+]
+
+
+# ========================================================================
+# TRAINER AVAILABILITIES
+# ========================================================================
+
+
+trainer_availabilities = [
+    # Alex (Trainer ID: 3)
+    {
+        "availability_id": 1,
+        "trainer_id": 3,
+        "is_recurring": True,
+        "day_of_week": 1,  # Monday
+        "specific_date": None,
+        "start_time": "09:00:00",
+        "end_time": "12:00:00",
+    },
+    {
+        "availability_id": 2,
+        "trainer_id": 3,
+        "is_recurring": True,
+        "day_of_week": 3,  # Wednesday
+        "specific_date": None,
+        "start_time": "13:00:00",
+        "end_time": "17:00:00",
+    },
+    {
+        "availability_id": 3,
+        "trainer_id": 3,
+        "is_recurring": False,
+        "day_of_week": None,
+        "specific_date": "2026-12-08",
+        "start_time": "09:00:00",
+        "end_time": "12:00:00",
+    },
+    # Emily (Trainer ID: 4)
+    {
+        "availability_id": 4,
+        "trainer_id": 4,
+        "is_recurring": True,
+        "day_of_week": 2,  # Tuesday
+        "specific_date": None,
+        "start_time": "10:00:00",
+        "end_time": "14:00:00",
+    },
+    {
+        "availability_id": 5,
+        "trainer_id": 4,
+        "is_recurring": True,
+        "day_of_week": 4,  # Thursday
+        "specific_date": None,
+        "start_time": "13:00:00",
+        "end_time": "17:00:00",
+    },
+    {
+        "availability_id": 6,
+        "trainer_id": 4,
+        "is_recurring": False,
+        "day_of_week": None,
+        "specific_date": "2026-12-12",
+        "start_time": "09:00:00",
+        "end_time": "12:00:00",
+    },
 ]

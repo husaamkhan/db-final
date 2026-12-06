@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import db_helpers as db
 
@@ -55,7 +55,7 @@ class Member(User):
                 print("\nInvalid option. Please try again.")
 
             input("\nPress Enter to continue...")
-            
+
     # Displays upcoming sessions and allows member to cancel a booking
     def cancel_booking(self):
         sessions = db.get_upcoming_classes(self.user_id)
@@ -104,12 +104,11 @@ class Member(User):
             if choice == "1":
                 self.register_group_fitness()
             elif choice == "2":
-                print("\nTrainer registration is not available yet.")
+                self.register_personal_training()
             elif choice == "3":
                 break
             else:
                 print("\nInvalid option. Please try again.")
-
 
     # Displays available group fitness classes and registers member
     def register_group_fitness(self):
@@ -140,9 +139,7 @@ class Member(User):
 
         selected_class = available_classes[choice - 1]
 
-        result = db.register_member_for_class(
-            self.user_id, selected_class["class_id"]
-        )
+        result = db.register_member_for_class(self.user_id, selected_class["class_id"])
 
         if result == "success":
             print("\nSuccessfully registered for the class!")
@@ -202,14 +199,295 @@ class Member(User):
             line = (
                 f"[{date}] {start_time} - {end_time}: "
                 f"{class_entry['name']} ({class_entry['session_type'].capitalize()}) "
-                f"- Room {class_entry['room_number']}"
-                )
-            
+                f"- Room {class_entry['room_id']}"
+            )
+
             if numbered:
                 line = f"{counter}. {line}"
                 counter += 1
 
             print(line)
+
+    def register_personal_training(self):
+        availabilities = db.get_trainer_availabilities()
+
+        if not availabilities:
+            print("\nNo trainer availability found.")
+            return
+
+        availabilities = self.print_availability_entries(availabilities, numbered=True)
+
+        choice = input("\nSelect an availability (0 to go back): ")
+
+        if choice == "0":
+            return
+
+        if not choice.isdigit() or not 1 <= int(choice) <= len(availabilities):
+            print("\nInvalid selection.")
+            return
+
+        selected_availability = availabilities[int(choice) - 1]
+
+        # Determine the date of the selected availability
+        if selected_availability["is_recurring"]:
+            current_date = datetime.now().date()
+            current_day = (current_date.weekday() + 1) % 7
+
+            days_until = (selected_availability["day_of_week"] - current_day) % 7
+
+            selected_date = current_date + timedelta(days=days_until)
+
+        else:
+            selected_date = datetime.strptime(
+                selected_availability["specific_date"], "%Y-%m-%d"
+            ).date()
+
+        # Generate one-hour booking slots
+        availability_start = datetime.strptime(
+            selected_availability["start_time"], "%H:%M:%S"
+        ).time()
+        availability_end = datetime.strptime(
+            selected_availability["end_time"], "%H:%M:%S"
+        ).time()
+
+        booking_slots = []
+
+        while True:
+            start_datetime = datetime.combine(selected_date, availability_start)
+            end_datetime = datetime.combine(selected_date, availability_end)
+
+            current_datetime = datetime.now()
+
+            daily_slots = []
+
+            while start_datetime + timedelta(hours=1) <= end_datetime:
+                slot_end = start_datetime + timedelta(hours=1)
+
+                if start_datetime > current_datetime:
+                    daily_slots.append(
+                        {
+                            "trainer_id": selected_availability["trainer_id"],
+                            "start_time": start_datetime,
+                            "end_time": slot_end,
+                        }
+                    )
+
+                start_datetime = slot_end
+
+            # Filter booking slots down to ones where the trainer is available
+            booking_slots = db.get_available_trainer_slots(
+                selected_availability["trainer_id"], daily_slots
+            )
+
+            if booking_slots or not selected_availability["is_recurring"]:
+                break
+
+            # Check the same availability in the following week
+            selected_date += timedelta(days=7)
+
+        if not booking_slots:
+            print("\nNo booking slots available.")
+            return
+
+        # User selects 1 hour time slot
+        print("\nAvailable Personal Training Sessions")
+        for index, slot in enumerate(booking_slots, start=1):
+            start_time = slot["start_time"].strftime("%H:%M")
+            end_time = slot["end_time"].strftime("%H:%M")
+            session_date = slot["start_time"].strftime("%Y-%m-%d")
+
+            print(f"{index}. {session_date} - {start_time} - {end_time}")
+
+        choice = input("\nSelect a session (0 to go back): ")
+
+        if choice == "0":
+            return
+
+        if not choice.isdigit() or not 1 <= int(choice) <= len(booking_slots):
+            print("\nInvalid selection.")
+            return
+
+        selected_slot = booking_slots[int(choice) - 1]
+
+        if self.has_schedule_conflict(
+            selected_slot["start_time"], selected_slot["end_time"]
+        ):
+            print("Selected time conflicts with one of your existing bookings!")
+            return
+
+        room_id = db.get_available_room(
+            selected_slot["start_time"], selected_slot["end_time"]
+        )
+
+        if room_id is None:
+            print("No available room for this time slot!")
+            return
+
+        # Get trainer's user information
+        trainer_user = db.get_trainer_user(selected_slot["trainer_id"])
+
+        # Confirm booking
+        print("\nConfirm Personal Training Booking")
+        print("---------------------------------")
+        print(f"Trainer: {trainer_user['first_name']}")
+        print(f"Date: {selected_slot['start_time'].strftime('%Y-%m-%d')}")
+        print(
+            f"Time: {selected_slot['start_time'].strftime('%H:%M')} - "
+            f"{selected_slot['end_time'].strftime('%H:%M')}"
+        )
+
+        choice = input("\nConfirm booking? (y/n): ").lower()
+
+        if choice != "y":
+            print("\nBooking cancelled.")
+            return
+
+        # Insert personal training session
+        result = db.insert_personal_training_session(
+            self.user_id,
+            selected_slot["trainer_id"],
+            f"{trainer_user['first_name']} {trainer_user['last_name']}",
+            selected_slot["start_time"],
+            selected_slot["end_time"],
+            room_id,
+        )
+
+        if result:
+            print("\nPersonal training session booked successfully.")
+        else:
+            print("\nUnable to book personal training session.")
+
+    # Check if provided time range conflicts with any of the member's existing
+    # bookings
+    def has_schedule_conflict(self, start_time, end_time):
+        for class_entry in db.get_upcoming_classes(self.user_id):
+            class_start = datetime.strptime(
+                class_entry["start_time"], "%Y-%m-%d %H:%M:%S"
+            )
+            class_end = datetime.strptime(class_entry["end_time"], "%Y-%m-%d %H:%M:%S")
+
+            if start_time < class_end and end_time > class_start:
+                return True
+
+        return False
+
+    # Sorts trainer availability data by day of the week and specific date, and
+    # then prints it
+    def print_availability_entries(self, availabilities, numbered=False):
+        if not availabilities:
+            print("No availability.")
+            return
+
+        days = [
+            "Sunday",
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+        ]
+
+        counter = 1
+        recurring_availabilities = []
+
+        print("\nRecurring Availability")
+        for day_index, day in enumerate(days):
+            day_availabilities = [
+                availability
+                for availability in availabilities
+                if availability["is_recurring"]
+                and availability["day_of_week"] == day_index
+            ]
+
+            recurring_availabilities.extend(day_availabilities)
+
+            print(f"\n{day}:")
+            if day_availabilities:
+                for availability in day_availabilities:
+                    start_time = datetime.strptime(
+                        availability["start_time"], "%H:%M:%S"
+                    ).strftime("%H:%M")
+                    end_time = datetime.strptime(
+                        availability["end_time"], "%H:%M:%S"
+                    ).strftime("%H:%M")
+
+                    trainer_user = db.get_trainer_user(availability["trainer_id"])
+
+                    trainer_firstname = None
+                    trainer_lastname = ""
+                    if not trainer_user:
+                        trainer_firstname = "Unknown Trainer"
+                    else:
+                        trainer_firstname = trainer_user["first_name"]
+                        trainer_lastname = trainer_user["last_name"]
+
+                    line = f"{trainer_firstname} {trainer_lastname}: {start_time} - {end_time}"
+
+                    if numbered:
+                        line = f"{counter}. {line}"
+                        counter += 1
+
+                    print(line)
+            else:
+                print("No availability.")
+
+        specific_availabilities = [
+            availability
+            for availability in availabilities
+            if not availability["is_recurring"]
+            and availability["specific_date"] is not None
+        ]
+
+        print("\nSpecific Availability")
+        for availability in specific_availabilities:
+            specific_date = availability["specific_date"]
+
+            start_time = datetime.strptime(
+                availability["start_time"], "%H:%M:%S"
+            ).strftime("%H:%M")
+            end_time = datetime.strptime(availability["end_time"], "%H:%M:%S").strftime(
+                "%H:%M"
+            )
+
+            line = f"[{specific_date}] {start_time} - {end_time}"
+
+            if numbered:
+                line = f"{counter}. {line}"
+                counter += 1
+
+            print(line)
+
+        unknown_availabilities = [
+            availability
+            for availability in availabilities
+            if not availability["is_recurring"]
+            and availability["specific_date"] is None
+        ]
+
+        if unknown_availabilities:
+            print("\nUnknown Date")
+            for availability in unknown_availabilities:
+                start_time = datetime.strptime(
+                    availability["start_time"], "%H:%M:%S"
+                ).strftime("%H:%M")
+                end_time = datetime.strptime(
+                    availability["end_time"], "%H:%M:%S"
+                ).strftime("%H:%M")
+
+                line = f"Unknown date - {start_time} - {end_time}"
+
+                if numbered:
+                    line = f"{counter}. {line}"
+                    counter += 1
+
+                print(line)
+
+        # Returning sorted list to allow user selection when booking personal
+        # training
+        return (
+            recurring_availabilities + specific_availabilities + unknown_availabilities
+        )
 
     # Gets and displays all upcoming sessions
     def view_upcoming_sessions(self):

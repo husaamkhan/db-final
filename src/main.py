@@ -30,7 +30,7 @@ def login():
             if not role_specific_data:
                 role = Role.ADMIN
                 role_specific_data = db.get_admin(user_data["user_id"])
-                
+
                 if not role_specific_data:
                     print("Could not determine user role!")
                     return None
@@ -45,7 +45,7 @@ def login():
                 user_data["email"],
                 user_data["first_name"],
                 user_data["last_name"],
-                role_specific_data["date_of_birth"]
+                role_specific_data["date_of_birth"],
             )
 
         elif role == Role.TRAINER:
