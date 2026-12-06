@@ -16,6 +16,7 @@ class User:
 
     # Sorts trainer availability data by day of the week and specific date, and
     # then prints it
+
     def print_availability_entries(
         self, availabilities, numbered=False, show_instructor_name=False
     ):
@@ -50,12 +51,8 @@ class User:
             print(f"\n{day}:")
             if day_availabilities:
                 for availability in day_availabilities:
-                    start_time = datetime.strptime(
-                        availability["start_time"], "%H:%M:%S"
-                    ).strftime("%H:%M")
-                    end_time = datetime.strptime(
-                        availability["end_time"], "%H:%M:%S"
-                    ).strftime("%H:%M")
+                    start_time = self.format_time(availability["start_time"])
+                    end_time = self.format_time(availability["end_time"])
 
                     line = f"{start_time} - {end_time}"
 
@@ -63,14 +60,11 @@ class User:
                         trainer_user = db.get_trainer_user(availability["trainer_id"])
 
                         if trainer_user:
-                            trainer_name = (
-                                f"{trainer_user['first_name']} "
-                                f"{trainer_user['last_name']}"
-                            )
+                            trainer_name = f"{trainer_user['first_name']} {trainer_user['last_name']}"
                         else:
                             trainer_name = "Unknown Trainer"
 
-                        line = f"{trainer_name}: {line}"
+                        line = f"{line} - {trainer_name}"
 
                     if numbered:
                         line = f"{counter}. {line}"
@@ -91,14 +85,22 @@ class User:
         for availability in specific_availabilities:
             specific_date = availability["specific_date"]
 
-            start_time = datetime.strptime(
-                availability["start_time"], "%H:%M:%S"
-            ).strftime("%H:%M")
-            end_time = datetime.strptime(availability["end_time"], "%H:%M:%S").strftime(
-                "%H:%M"
-            )
+            start_time = self.format_time(availability["start_time"])
+            end_time = self.format_time(availability["end_time"])
 
             line = f"[{specific_date}] {start_time} - {end_time}"
+
+            if show_instructor_name:
+                trainer_user = db.get_trainer_user(availability["trainer_id"])
+
+                if trainer_user:
+                    trainer_name = (
+                        f"{trainer_user['first_name']} {trainer_user['last_name']}"
+                    )
+                else:
+                    trainer_name = "Unknown Trainer"
+
+                line = f"{line} - {trainer_name}"
 
             if numbered:
                 line = f"{counter}. {line}"
@@ -116,14 +118,22 @@ class User:
         if unknown_availabilities:
             print("\nUnknown Date")
             for availability in unknown_availabilities:
-                start_time = datetime.strptime(
-                    availability["start_time"], "%H:%M:%S"
-                ).strftime("%H:%M")
-                end_time = datetime.strptime(
-                    availability["end_time"], "%H:%M:%S"
-                ).strftime("%H:%M")
+                start_time = self.format_time(availability["start_time"])
+                end_time = self.format_time(availability["end_time"])
 
                 line = f"Unknown date - {start_time} - {end_time}"
+
+                if show_instructor_name:
+                    trainer_user = db.get_trainer_user(availability["trainer_id"])
+
+                    if trainer_user:
+                        trainer_name = (
+                            f"{trainer_user['first_name']} {trainer_user['last_name']}"
+                        )
+                    else:
+                        trainer_name = "Unknown Trainer"
+
+                    line = f"{line} - {trainer_name}"
 
                 if numbered:
                     line = f"{counter}. {line}"
@@ -136,3 +146,18 @@ class User:
         return (
             recurring_availabilities + specific_availabilities + unknown_availabilities
         )
+
+    # Formats a time value as HH:MM
+    def format_time(self, time_value):
+        if isinstance(time_value, str):
+            time_format = "%H:%M:%S" if len(time_value) == 8 else "%H:%M"
+            time_value = datetime.strptime(time_value, time_format)
+
+        return time_value.strftime("%H:%M")
+
+    # Formats a datetime value as YYYY-MM-DD HH:MM
+    def format_datetime(self, datetime_value):
+        if isinstance(datetime_value, str):
+            datetime_value = datetime.strptime(datetime_value, "%Y-%m-%d %H:%M:%S")
+
+        return datetime_value.strftime("%Y-%m-%d %H:%M")

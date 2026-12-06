@@ -9,41 +9,83 @@ class Member(User):
         super().__init__(user_id, username, email, first_name, last_name)
         self.dob = dob
 
-    def run(self):
-        while True:
-            self.view_dashboard()
-            print("1. View Profile")
-            print("2. View Metric History")
-            print("3. View All Goals")
-            print("4. View All Past Sessions")
-            print("5. Book a Class")
-            print("6. Modify Booking")
-            print("7. Update Profile")
-            print("8. Logout")
+    # Prints goals from provided list in specific format
+    def print_goals(self, goals, show_status=False, numbered=False):
+        counter = 1
+        if goals:
+            for goal in goals:
+                metric = None
+                if goal["goal_type"].upper() == "WEIGHT":
+                    metric = "kg"
+                else:
+                    metric = "bpm"
 
-            choice = input("\nSelect an option: ")
+                line = ""
+                if not show_status:
+                    line = f"{goal['goal_type'].capitalize()}: {goal['target_value']} {metric}"
 
-            if choice == "1":
-                self.view_profile()
-                continue  # Don't wait for input at end of while loop
-            elif choice == "2":
-                self.view_metric_history()
-            elif choice == "3":
-                self.view_all_goals()
-            elif choice == "4":
-                self.view_past_sessions()
-            elif choice == "5":
-                self.book_class()
-            elif choice == "6":
-                self.modify_booking()
-            elif choice == "7":
-                self.update_profile()
-            elif choice == "8":
-                break
-            else:
-                print("\nInvalid option. Please try again.")
+                # Print with status (active/complete)
+                else:
+                    line = (
+                        f"{goal['goal_type'].capitalize()}: "
+                        f"{goal['target_value']} {metric} [{goal['status'].upper()}]"
+                    )
 
-            input("\nPress Enter to continue...")
+                if numbered:
+                    line = f"{counter}. {line}"
+                    counter += 1
+
+                print(line)
+        else:
+            print("No goals.")
+
+    # Gets and displays all upcoming sessions
+    def view_upcoming_sessions(self):
+        upcoming_classes = db.get_upcoming_classes(self.user_id)
+
+        print("\nUpcoming Sessions")
+        print("-----------------")
+
+        if not upcoming_classes:
+            print("No upcoming sessions.")
+            return
+
+        self.print_session_entries(upcoming_classes)
+
+    # Displays member dashboard information
+    def view_dashboard(self):
+        print("\nMember Dashboard")
+        print("----------------")
+
+        # Latest health metrics
+        latest_metric = db.get_latest_metric(self.user_id)
+
+        print("\nLatest Health Statistics")
+        print("------------------------")
+
+        if latest_metric is not None:
+            self.print_health_metrics([latest_metric])
+
+        else:
+            print("No health metrics recorded yet.")
+
+        # Active goals
+        print("\nActive Goals")
+        print("------------")
+
+        goals = db.get_active_goals(self.user_id)
+        self.print_goals(goals)
+
+        # Past class count
+        past_classes = db.get_past_classes(self.user_id)
+
+        print("\nPast Classes")
+        print("------------")
+        print(f"Total: {len(past_classes)}")
+
+        # Upcoming sessions
+        self.view_upcoming_sessions()
+        print()
 
     def modify_booking(self):
         print("\nModify Booking")
@@ -211,20 +253,17 @@ class Member(User):
             return
 
         counter = 1
-        for class_entry in sessions:
-            start_datetime = datetime.strptime(
-                class_entry["start_time"], "%Y-%m-%d %H:%M:%S"
-            )
-            end_datetime = datetime.strptime(
-                class_entry["end_time"], "%Y-%m-%d %H:%M:%S"
-            )
 
-            date = start_datetime.date()
-            start_time = start_datetime.strftime("%H:%M")
-            end_time = end_datetime.strftime("%H:%M")
+        for class_entry in sessions:
+            start_datetime = class_entry["start_time"]
+            end_datetime = class_entry["end_time"]
+
+            session_date = start_datetime.date()
+            start_time = self.format_time(start_datetime.time())
+            end_time = self.format_time(end_datetime.time())
 
             line = (
-                f"[{date}] {start_time} - {end_time}: "
+                f"[{session_date}] {start_time} - {end_time}: "
                 f"{class_entry['name']} ({class_entry['session_type'].capitalize()}) "
                 f"- Room {class_entry['room_id']}"
             )
@@ -267,17 +306,11 @@ class Member(User):
             selected_date = current_date + timedelta(days=days_until)
 
         else:
-            selected_date = datetime.strptime(
-                selected_availability["specific_date"], "%Y-%m-%d"
-            ).date()
+            selected_date = selected_availability["specific_date"]
 
         # Generate one-hour booking slots
-        availability_start = datetime.strptime(
-            selected_availability["start_time"], "%H:%M:%S"
-        ).time()
-        availability_end = datetime.strptime(
-            selected_availability["end_time"], "%H:%M:%S"
-        ).time()
+        availability_start = selected_availability["start_time"]
+        availability_end = selected_availability["end_time"]
 
         booking_slots = []
 
@@ -321,8 +354,9 @@ class Member(User):
         # User selects 1 hour time slot
         print("\nAvailable Personal Training Sessions")
         for index, slot in enumerate(booking_slots, start=1):
-            start_time = slot["start_time"].strftime("%H:%M")
-            end_time = slot["end_time"].strftime("%H:%M")
+            start_time = self.format_time(slot["start_time"])
+            end_time = self.format_time(slot["end_time"])
+
             session_date = slot["start_time"].strftime("%Y-%m-%d")
 
             print(f"{index}. {session_date} - {start_time} - {end_time}")
@@ -361,8 +395,8 @@ class Member(User):
         print(f"Trainer: {trainer_user['first_name']}")
         print(f"Date: {selected_slot['start_time'].strftime('%Y-%m-%d')}")
         print(
-            f"Time: {selected_slot['start_time'].strftime('%H:%M')} - "
-            f"{selected_slot['end_time'].strftime('%H:%M')}"
+            f"Time: {self.format_time(selected_slot['start_time'])} - "
+            f"{self.format_time(selected_slot['end_time'])}"
         )
 
         choice = input("\nConfirm booking? (y/n): ").lower()
@@ -461,28 +495,13 @@ class Member(User):
     # bookings
     def has_schedule_conflict(self, start_time, end_time):
         for class_entry in db.get_upcoming_classes(self.user_id):
-            class_start = datetime.strptime(
-                class_entry["start_time"], "%Y-%m-%d %H:%M:%S"
-            )
-            class_end = datetime.strptime(class_entry["end_time"], "%Y-%m-%d %H:%M:%S")
+            class_start = class_entry["start_time"]
+            class_end = class_entry["end_time"]
 
             if start_time < class_end and end_time > class_start:
                 return True
 
         return False
-
-    # Gets and displays all upcoming sessions
-    def view_upcoming_sessions(self):
-        upcoming_classes = db.get_upcoming_classes(self.user_id)
-
-        print("\nUpcoming Sessions")
-        print("-----------------")
-
-        if not upcoming_classes:
-            print("No upcoming sessions.")
-            return
-
-        self.print_session_entries(upcoming_classes)
 
     # Gets and displays all past sessions
     def view_past_sessions(self):
@@ -539,7 +558,7 @@ class Member(User):
 
                 # Dob stored in member, not user
                 if db.update_member(self.user_id, date_of_birth=value):
-                    self.dob = value
+                    self.dob = datetime.strptime(value, "%Y-%m-%d").date()
                     print("\nDate of birth updated successfully!")
 
             elif choice == "5":
@@ -652,8 +671,10 @@ class Member(User):
             return
 
         for metric in metrics:
+            recorded_at = self.format_datetime(metric["recorded_at"])
+
             print(
-                f"{metric['recorded_at']}: Weight: {metric['weight']} kg, "
+                f"{recorded_at}: Weight: {metric['weight']} kg, "
                 f"Heart Rate: {metric['heart_rate']} bpm, "
                 f"Body Fat: {metric['body_fat_pct']}%, "
                 f"Height: {metric['height_cm']} cm"
@@ -709,67 +730,40 @@ class Member(User):
         else:
             print("\nInvalid option. Please try again.")
 
-    # Prints goals from provided list in specific format
-    def print_goals(self, goals, show_status=False, numbered=False):
-        counter = 1
-        if goals:
-            for goal in goals:
-                metric = None
-                if goal["goal_type"].upper() == "WEIGHT":
-                    metric = "kg"
-                else:
-                    metric = "bpm"
+    def run(self):
+        print("in run")
+        while True:
+            print("in loop")
+            self.view_dashboard()
+            print("1. View Profile")
+            print("2. View Metric History")
+            print("3. View All Goals")
+            print("4. View All Past Sessions")
+            print("5. Book a Class")
+            print("6. Modify Booking")
+            print("7. Update Profile")
+            print("8. Logout")
 
-                line = ""
-                if not show_status:
-                    line = f"{goal['goal_type'].capitalize()}: {goal['target_value']} {metric}"
+            choice = input("\nSelect an option: ")
 
-                # Print with status (active/complete)
-                else:
-                    line = (
-                        f"{goal['goal_type'].capitalize()}: "
-                        f"{goal['target_value']} {metric} [{goal['status'].upper()}]"
-                    )
+            if choice == "1":
+                self.view_profile()
+                continue  # Don't wait for input at end of while loop
+            elif choice == "2":
+                self.view_metric_history()
+            elif choice == "3":
+                self.view_all_goals()
+            elif choice == "4":
+                self.view_past_sessions()
+            elif choice == "5":
+                self.book_class()
+            elif choice == "6":
+                self.modify_booking()
+            elif choice == "7":
+                self.update_profile()
+            elif choice == "8":
+                break
+            else:
+                print("\nInvalid option. Please try again.")
 
-                if numbered:
-                    line = f"{counter}. {line}"
-                    counter += 1
-
-                print(line)
-        else:
-            print("No goals.")
-
-    # Displays member dashboard information
-    def view_dashboard(self):
-        print("\nMember Dashboard")
-        print("----------------")
-
-        # Latest health metrics
-        latest_metric = db.get_latest_metric(self.user_id)
-
-        print("\nLatest Health Statistics")
-        print("------------------------")
-
-        if latest_metric is not None:
-            self.print_health_metrics([latest_metric])
-
-        else:
-            print("No health metrics recorded yet.")
-
-        # Active goals
-        print("\nActive Goals")
-        print("------------")
-
-        goals = db.get_active_goals(self.user_id)
-        self.print_goals(goals)
-
-        # Past class count
-        past_classes = db.get_past_classes(self.user_id)
-
-        print("\nPast Classes")
-        print("------------")
-        print(f"Total: {len(past_classes)}")
-
-        # Upcoming sessions
-        self.view_upcoming_sessions()
-        print()
+            input("\nPress Enter to continue...")
