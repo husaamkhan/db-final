@@ -737,7 +737,7 @@ class Member(User):
                 f"Height: {metric['height_cm']} cm"
             )
 
-    def view_profile(self):
+    def print_profile(self):
         print("\nMember Profile")
         print("--------------")
         print(f"First Name: {self.first_name}")
@@ -751,9 +751,7 @@ class Member(User):
         if latest_metric is not None:
             print("\nLatest Health Metrics")
             print("---------------------")
-
             self.print_health_metrics([latest_metric])
-
         else:
             print("\nNo health metrics recorded yet.")
 
@@ -766,6 +764,9 @@ class Member(User):
             self.print_goals(goals)
         else:
             print("No active goals.")
+
+    def view_profile(self):
+        self.print_profile()
 
         print("\nProfile Options")
         print("---------------")
