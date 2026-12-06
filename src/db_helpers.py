@@ -527,3 +527,20 @@ def insert_personal_training_session(
     mock_db.next_class_id += 1
 
     return True
+
+
+# Updates an existing personal training session
+def update_personal_training_session(
+    class_id, trainer_id, trainer_name, start_time, end_time, room_id
+):
+    for class_entry in mock_db.classes:
+        if class_entry["class_id"] == class_id:
+            class_entry["name"] = f"Training with {trainer_name}"
+            class_entry["trainer_id"] = trainer_id
+            class_entry["start_time"] = start_time.strftime("%Y-%m-%d %H:%M:%S")
+            class_entry["end_time"] = end_time.strftime("%Y-%m-%d %H:%M:%S")
+            class_entry["room_id"] = room_id
+
+            return True
+
+    return False

@@ -28,7 +28,7 @@ class Member(User):
             print("3. View All Goals")
             print("4. View All Past Sessions")
             print("5. Book a Class")
-            print("6. Cancel a Booking")
+            print("6. Modify Booking")
             print("7. Update Profile")
             print("8. Logout")
 
@@ -46,7 +46,7 @@ class Member(User):
             elif choice == "5":
                 self.book_class()
             elif choice == "6":
-                self.cancel_booking()
+                self.modify_booking()
             elif choice == "7":
                 self.update_profile()
             elif choice == "8":
@@ -55,6 +55,23 @@ class Member(User):
                 print("\nInvalid option. Please try again.")
 
             input("\nPress Enter to continue...")
+
+    def modify_booking(self):
+        print("\nModify Booking")
+        print("1. Cancel a Booking")
+        print("2. Reschedule Personal Training Session")
+        print("0. Go Back")
+
+        choice = input("\nSelect an option: ")
+
+        if choice == "1":
+            self.cancel_booking()
+        elif choice == "2":
+            self.reschedule_personal_training()
+        elif choice == "0":
+            return
+        else:
+            print("\nInvalid option. Please try again.")
 
     # Displays upcoming sessions and allows member to cancel a booking
     def cancel_booking(self):
@@ -229,7 +246,7 @@ class Member(User):
 
             print(line)
 
-    def register_personal_training(self):
+    def select_personal_training_session(self):
         availabilities = db.get_trainer_availabilities()
 
         if not availabilities:
@@ -363,20 +380,91 @@ class Member(User):
             print("\nBooking cancelled.")
             return
 
-        # Insert personal training session
+        return {
+            "trainer_id": selected_slot["trainer_id"],
+            "trainer_name": f"{trainer_user['first_name']} {trainer_user['last_name']}",
+            "start_time": selected_slot["start_time"],
+            "end_time": selected_slot["end_time"],
+            "room_id": room_id,
+        }
+
+    def register_personal_training(self):
+        # User selects training session
+        session_data = self.select_personal_training_session()
+
+        if not session_data:
+            return
+
+        # Insert selected session data into db
         result = db.insert_personal_training_session(
             self.user_id,
-            selected_slot["trainer_id"],
-            f"{trainer_user['first_name']} {trainer_user['last_name']}",
-            selected_slot["start_time"],
-            selected_slot["end_time"],
-            room_id,
+            session_data["trainer_id"],
+            session_data["trainer_name"],
+            session_data["start_time"],
+            session_data["end_time"],
+            session_data["room_id"],
         )
 
         if result:
             print("\nPersonal training session booked successfully.")
         else:
             print("\nUnable to book personal training session.")
+
+    def reschedule_personal_training(self):
+        print("\nReschedule Personal Training Session")
+        print("------------------------------------")
+
+        # Get member's upcoming sessions
+        sessions = db.get_upcoming_classes(self.user_id)
+
+        # Filter for scheduled personal training sessions
+        personal_training_sessions = [
+            session
+            for session in sessions
+            if session["session_type"] == "personal training"
+            and session["status"] == "scheduled"
+        ]
+
+        if not personal_training_sessions:
+            print("\nNo upcoming personal training sessions found.")
+            return
+
+        # Display existing bookings
+        self.print_session_entries(personal_training_sessions, numbered=True)
+
+        choice = input("\nSelect a session to reschedule (0 to go back): ")
+
+        if choice == "0":
+            return
+
+        if not choice.isdigit() or not 1 <= int(choice) <= len(
+            personal_training_sessions
+        ):
+            print("\nInvalid selection.")
+            return
+
+        selected_session = personal_training_sessions[int(choice) - 1]
+
+        # User selects replacement session
+        session_data = self.select_personal_training_session()
+
+        if not session_data:
+            return
+
+        # Update existing session
+        result = db.update_personal_training_session(
+            selected_session["class_id"],
+            session_data["trainer_id"],
+            session_data["trainer_name"],
+            session_data["start_time"],
+            session_data["end_time"],
+            session_data["room_id"],
+        )
+
+        if result:
+            print("\nPersonal training session rescheduled successfully.")
+        else:
+            print("\nUnable to reschedule personal training session.")
 
     # Check if provided time range conflicts with any of the member's existing
     # bookings
