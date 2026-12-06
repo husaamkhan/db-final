@@ -344,8 +344,19 @@ def get_available_group_fitness_classes(user_id):
     return available_classes
 
 
-# Registers a member for a class
-def register_member_for_class(user_id, class_id):
+# Checks whether a member is already registered for a class
+def is_member_registered(user_id, class_id):
+    registered_classes = get_taking(user_id)
+
+    for entry in registered_classes:
+        if entry["class_id"] == class_id:
+            return True
+
+    return False
+
+
+# Checks whether a class conflicts with the member's schedule
+def has_schedule_conflict(user_id, class_id):
     selected_class = None
 
     for class_entry in mock_db.classes:
@@ -353,25 +364,19 @@ def register_member_for_class(user_id, class_id):
             selected_class = class_entry
             break
 
-    if selected_class is None or selected_class["status"] != "scheduled":
-        return "unavailable"
+    if selected_class is None:
+        return False
 
-    current_time = datetime.now()
     selected_start = datetime.strptime(
         selected_class["start_time"], "%Y-%m-%d %H:%M:%S"
     )
-    selected_end = datetime.strptime(selected_class["end_time"], "%Y-%m-%d %H:%M:%S")
-
-    if selected_start <= current_time:
-        return "unavailable"
+    selected_end = datetime.strptime(
+        selected_class["end_time"], "%Y-%m-%d %H:%M:%S"
+    )
 
     registered_classes = get_taking(user_id)
 
-    # Check for duplicate registration and overlapping classes
     for entry in registered_classes:
-        if entry["class_id"] == class_id:
-            return "already_registered"
-
         for class_entry in mock_db.classes:
             if class_entry["class_id"] == entry["class_id"]:
                 existing_start = datetime.strptime(
@@ -382,16 +387,34 @@ def register_member_for_class(user_id, class_id):
                 )
 
                 if selected_start < existing_end and selected_end > existing_start:
-                    return "overlap"
+                    return True
 
-    # Check class capacity
-    registration_count = sum(
-        1 for entry in mock_db.taking if entry["class_id"] == class_id
-    )
+    return False
 
-    if registration_count >= selected_class["capacity"]:
-        return "full"
 
+# Checks whether a class has reached its registration capacity
+def is_class_full(class_id):
+    selected_class = None
+
+    for class_entry in mock_db.classes:
+        if class_entry["class_id"] == class_id:
+            selected_class = class_entry
+            break
+
+    if selected_class is None:
+        return True
+
+    registration_count = 0
+
+    for entry in mock_db.taking:
+        if entry["class_id"] == class_id:
+            registration_count += 1
+
+    return registration_count >= selected_class["capacity"]
+
+
+# Registers a member for a class
+def register_member_for_class(user_id, class_id):
     mock_db.taking.append(
         {
             "user_id": user_id,
@@ -399,7 +422,7 @@ def register_member_for_class(user_id, class_id):
         }
     )
 
-    return "success"
+    return True
 
 
 # Cancels a user's booking for a class

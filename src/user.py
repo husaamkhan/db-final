@@ -139,18 +139,39 @@ class Member(User):
 
         selected_class = available_classes[choice - 1]
 
+        # Check whether the member is already registered
+        if db.is_member_registered(self.user_id, selected_class["class_id"]):
+            print("\nYou are already registered for this class.")
+            return
+
+        # Check for scheduling conflicts
+        if db.has_schedule_conflict(self.user_id, selected_class["class_id"]):
+            print("\nYou already have another class scheduled during that time.")
+            return
+
+        # Check class capacity
+        if db.is_class_full(selected_class["class_id"]):
+            print("\nThis class is already full.")
+            return
+
+        # Display booking confirmation
+        print("\nConfirm Group Fitness Registration")
+        print("----------------------------------")
+        self.print_session_entries([selected_class])
+
+        confirmation = input("\nConfirm registration? (y/n): ").lower()
+
+        if confirmation != "y":
+            print("\nRegistration cancelled.")
+            return
+
+        # Register member
         result = db.register_member_for_class(self.user_id, selected_class["class_id"])
 
-        if result == "success":
+        if result:
             print("\nSuccessfully registered for the class!")
-        elif result == "overlap":
-            print("\nYou already have another class scheduled during that time.")
-        elif result == "full":
-            print("\nThis class is already full.")
-        elif result == "already_registered":
-            print("\nYou are already registered for this class.")
         else:
-            print("\nThis class is no longer available.")
+            print("\nUnable to register for the class.")
 
     # Gets and displays all of members health metrics
     def view_metric_history(self):
