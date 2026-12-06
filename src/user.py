@@ -28,8 +28,9 @@ class Member(User):
             print("3. View All Goals")
             print("4. View All Past Sessions")
             print("5. Book a Class")
-            print("6. Update Profile")
-            print("7. Logout")
+            print("6. Cancel a Booking")
+            print("7. Update Profile")
+            print("8. Logout")
 
             choice = input("\nSelect an option: ")
 
@@ -45,14 +46,50 @@ class Member(User):
             elif choice == "5":
                 self.book_class()
             elif choice == "6":
-                self.update_profile()
+                self.cancel_booking()
             elif choice == "7":
+                self.update_profile()
+            elif choice == "8":
                 break
             else:
                 print("\nInvalid option. Please try again.")
 
             input("\nPress Enter to continue...")
             
+    # Displays upcoming sessions and allows member to cancel a booking
+    def cancel_booking(self):
+        sessions = db.get_upcoming_classes(self.user_id)
+
+        print("\nCancel a Booking")
+        print("----------------")
+
+        if not sessions:
+            print("No upcoming sessions to cancel.")
+            return
+
+        self.print_session_entries(sessions, numbered=True)
+
+        try:
+            choice = int(input("\nSelect a session to cancel (0 to go back): "))
+
+            if choice == 0:
+                return
+
+            if choice < 1 or choice > len(sessions):
+                print("\nInvalid selection.")
+                return
+
+        except ValueError:
+            print("\nInvalid selection.")
+            return
+
+        selected_class = sessions[choice - 1]
+
+        if db.cancel_booking(self.user_id, selected_class["class_id"]):
+            print("\nBooking cancelled successfully!")
+        else:
+            print("\nFailed to cancel booking.")
+
     # Displays booking options
     def book_class(self):
         while True:
@@ -85,20 +122,7 @@ class Member(User):
             print("No available group fitness classes.")
             return
 
-        for index, class_entry in enumerate(available_classes, start=1):
-            start_datetime = datetime.strptime(
-                class_entry["start_time"], "%Y-%m-%d %H:%M:%S"
-            )
-            end_datetime = datetime.strptime(
-                class_entry["end_time"], "%Y-%m-%d %H:%M:%S"
-            )
-
-            print(
-                f"{index}. [{start_datetime.date()}] "
-                f"{start_datetime.strftime('%H:%M')} - "
-                f"{end_datetime.strftime('%H:%M')}: "
-                f"{class_entry['name']} - Room {class_entry['room_number']}"
-            )
+        self.print_session_entries(available_classes, numbered=True)
 
         try:
             choice = int(input("\nSelect a class (0 to cancel): "))
@@ -157,11 +181,12 @@ class Member(User):
 
         self.print_goals(goals, True)
 
-    def print_session_entries(self, sessions):
+    def print_session_entries(self, sessions, numbered=False):
         if not sessions:
             print("No sessions.")
             return
 
+        counter = 1
         for class_entry in sessions:
             start_datetime = datetime.strptime(
                 class_entry["start_time"], "%Y-%m-%d %H:%M:%S"
@@ -174,11 +199,17 @@ class Member(User):
             start_time = start_datetime.strftime("%H:%M")
             end_time = end_datetime.strftime("%H:%M")
 
-            print(
+            line = (
                 f"[{date}] {start_time} - {end_time}: "
                 f"{class_entry['name']} ({class_entry['session_type'].capitalize()}) "
                 f"- Room {class_entry['room_number']}"
-            )
+                )
+            
+            if numbered:
+                line = f"{counter}. {line}"
+                counter += 1
+
+            print(line)
 
     # Gets and displays all upcoming sessions
     def view_upcoming_sessions(self):

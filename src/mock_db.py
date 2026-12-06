@@ -1,8 +1,8 @@
 # Next IDs are for mocking autoincrement
-next_user_id = 6
-next_goal_id = 7
-next_metric_id = 7
-next_class_id = 7
+next_user_id    = 6
+next_goal_id    = 7
+next_metric_id  = 7
+next_class_id   = 11
 
 
 # ========================================================================
@@ -241,6 +241,46 @@ classes = [
         "room_number": 105,
         "start_time": "2026-12-10 13:00:00",
         "end_time": "2026-12-10 14:00:00",
+    },
+    {
+        "class_id": 7,
+        "name": "Group Fitness",
+        "session_type": "group fitness",
+        "status": "scheduled",
+        "capacity": 20,
+        "room_number": 107,
+        "start_time": "2026-12-07 09:00:00",
+        "end_time": "2026-12-07 10:00:00",
+    },
+    {
+        "class_id": 8,
+        "name": "Group Fitness",
+        "session_type": "group fitness",
+        "status": "scheduled",
+        "capacity": 20,
+        "room_number": 109,
+        "start_time": "2026-12-09 17:00:00",
+        "end_time": "2026-12-09 18:00:00",
+    },
+    {
+        "class_id": 9,
+        "name": "Group Fitness",
+        "session_type": "group fitness",
+        "status": "scheduled",
+        "capacity": 20,
+        "room_number": 106,
+        "start_time": "2026-12-11 12:00:00",
+        "end_time": "2026-12-11 13:00:00",
+    },
+    {
+        "class_id": 10,
+        "name": "Group Fitness",
+        "session_type": "group fitness",
+        "status": "scheduled",
+        "capacity": 2,
+        "room_number": 110,
+        "start_time": "2026-12-13 14:00:00",
+        "end_time": "2026-12-13 15:00:00",
     },
 ]
 

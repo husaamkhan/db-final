@@ -382,3 +382,13 @@ def register_member_for_class(user_id, class_id):
     )
 
     return "success"
+
+
+# Cancels a user's booking for a class
+def cancel_booking(user_id, class_id):
+    for entry in mock_db.taking:
+        if entry["user_id"] == user_id and entry["class_id"] == class_id:
+            mock_db.taking.remove(entry)
+            return True
+
+    return False
