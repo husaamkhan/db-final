@@ -1,6 +1,8 @@
 from datetime import date, datetime, time
 
-import mock_db
+from psycopg import sql
+
+from db import get_connection
 from user_roles import Role
 
 # ========================================================================
@@ -10,63 +12,72 @@ from user_roles import Role
 
 # Returns a user by ID
 def get_user(user_id):
-    for user in mock_db.users:
-        if user["user_id"] == user_id:
-            return user
+    with get_connection() as conn:
+        return conn.execute(
+            "SELECT * FROM app_user WHERE user_id = %s",
+            (user_id,),
+        ).fetchone()
 
-    return None
 
-
+# Returns members matching a first and last name
 def get_members_by_name(first_name, last_name):
-    matching_members = []
-
-    for user in mock_db.users:
-        if (
-            user["first_name"].lower() == first_name.lower()
-            and user["last_name"].lower() == last_name.lower()
-        ):
-            for member in mock_db.members:
-                if member["user_id"] == user["user_id"]:
-                    matching_members.append(user)
-                    break
-
-    return matching_members
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT u.*
+            FROM app_user u
+            JOIN member m ON m.user_id = u.user_id
+            WHERE LOWER(u.first_name) = LOWER(%s)
+              AND LOWER(u.last_name) = LOWER(%s)
+            """,
+            (first_name, last_name),
+        ).fetchall()
 
 
 def get_user_by_email(email):
-    for user in mock_db.users:
-        if user["email"].lower() == email.lower():
-            return user
-    return None
+    with get_connection() as conn:
+        return conn.execute(
+            "SELECT * FROM app_user WHERE LOWER(email) = LOWER(%s)",
+            (email,),
+        ).fetchone()
 
 
 def get_user_by_username(username):
-    for user in mock_db.users:
-        if user["username"] == username:
-            return user
-
-    return None
+    with get_connection() as conn:
+        return conn.execute(
+            "SELECT * FROM app_user WHERE username = %s",
+            (username,),
+        ).fetchone()
 
 
 def get_user_password(user_id):
-    for user in mock_db.users:
-        if user["user_id"] == user_id:
-            return user["password"]
+    with get_connection() as conn:
+        result = conn.execute(
+            "SELECT password FROM app_user WHERE user_id = %s",
+            (user_id,),
+        ).fetchone()
 
-    return None
+    return result["password"] if result else None
 
 
 def get_user_role(user_id):
-    for member in mock_db.members:
-        if member["user_id"] == user_id:
+    with get_connection() as conn:
+        if conn.execute(
+            "SELECT 1 FROM member WHERE user_id = %s",
+            (user_id,),
+        ).fetchone():
             return Role.MEMBER
 
-    for trainer in mock_db.trainers:
-        if trainer["user_id"] == user_id:
+        if conn.execute(
+            "SELECT 1 FROM trainer WHERE user_id = %s",
+            (user_id,),
+        ).fetchone():
             return Role.TRAINER
 
-    for admin in mock_db.admins:
-        if admin["user_id"] == user_id:
+        if conn.execute(
+            "SELECT 1 FROM admin_staff WHERE user_id = %s",
+            (user_id,),
+        ).fetchone():
             return Role.ADMIN
 
     return None
@@ -85,27 +96,27 @@ def validate_credentials(username, password):
 
 
 def get_member(user_id):
-    for member in mock_db.members:
-        if member["user_id"] == user_id:
-            return member
-
-    return None
+    with get_connection() as conn:
+        return conn.execute(
+            "SELECT * FROM member WHERE user_id = %s",
+            (user_id,),
+        ).fetchone()
 
 
 def get_trainer(user_id):
-    for trainer in mock_db.trainers:
-        if trainer["user_id"] == user_id:
-            return trainer
-
-    return None
+    with get_connection() as conn:
+        return conn.execute(
+            "SELECT * FROM trainer WHERE user_id = %s",
+            (user_id,),
+        ).fetchone()
 
 
 def get_admin(user_id):
-    for admin in mock_db.admins:
-        if admin["user_id"] == user_id:
-            return admin
-
-    return None
+    with get_connection() as conn:
+        return conn.execute(
+            "SELECT * FROM admin_staff WHERE user_id = %s",
+            (user_id,),
+        ).fetchone()
 
 
 def insert_member(username, password, first_name, last_name, email, dob):
@@ -120,93 +131,126 @@ def insert_member(username, password, first_name, last_name, email, dob):
     if isinstance(dob, str):
         dob = date.fromisoformat(dob)
 
-    user_id = mock_db.next_user_id
+    with get_connection() as conn:
+        result = conn.execute(
+            """
+            INSERT INTO app_user (
+                username, password, first_name, last_name, email
+            )
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING user_id
+            """,
+            (username, password, first_name, last_name, email),
+        ).fetchone()
 
-    mock_db.users.append(
-        {
-            "user_id": user_id,
-            "username": username,
-            "password": password,
-            "first_name": first_name,
-            "last_name": last_name,
-            "email": email,
-        }
-    )
+        conn.execute(
+            """
+            INSERT INTO member (user_id, date_of_birth)
+            VALUES (%s, %s)
+            """,
+            (result["user_id"], dob),
+        )
 
-    mock_db.members.append({"user_id": user_id, "date_of_birth": dob})
-
-    mock_db.next_user_id += 1
     return True
 
 
 # Updates user details
 def update_user(user_id, **updates):
-    for user in mock_db.users:
-        if user["user_id"] == user_id:
-            user.update(updates)
-            return True
+    allowed_columns = {
+        "username",
+        "password",
+        "email",
+        "first_name",
+        "last_name",
+    }
 
-    return False
+    if not updates or not set(updates).issubset(allowed_columns):
+        return False
+
+    columns = list(updates.keys())
+
+    query = sql.SQL("UPDATE app_user SET {} WHERE user_id = %s").format(
+        sql.SQL(", ").join(
+            sql.SQL("{} = %s").format(sql.Identifier(column)) for column in columns
+        )
+    )
+
+    values = [updates[column] for column in columns]
+    values.append(user_id)
+
+    with get_connection() as conn:
+        result = conn.execute(query, values)
+
+    return result.rowcount > 0
 
 
 # Updates member details
 def update_member(user_id, **updates):
+    allowed_columns = {"date_of_birth"}
+
+    if not updates or not set(updates).issubset(allowed_columns):
+        return False
+
     if "date_of_birth" in updates and isinstance(updates["date_of_birth"], str):
         updates["date_of_birth"] = date.fromisoformat(updates["date_of_birth"])
 
-    for member in mock_db.members:
-        if member["user_id"] == user_id:
-            member.update(updates)
-            return True
+    with get_connection() as conn:
+        result = conn.execute(
+            """
+            UPDATE member
+            SET date_of_birth = %s
+            WHERE user_id = %s
+            """,
+            (updates["date_of_birth"], user_id),
+        )
 
-    return False
+    return result.rowcount > 0
 
 
 # Returns all trainer availabilities
 def get_trainer_availabilities():
-    return mock_db.trainer_availabilities
+    with get_connection() as conn:
+        return conn.execute(
+            "SELECT * FROM trainer_availability ORDER BY availability_id"
+        ).fetchall()
 
 
 # Returns all availabilities for a specific trainer
 def get_specific_trainer_availability(trainer_id):
-    trainer_availabilities = []
-
-    for availability in mock_db.trainer_availabilities:
-        if availability["trainer_id"] == trainer_id:
-            trainer_availabilities.append(availability)
-
-    return trainer_availabilities
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT *
+            FROM trainer_availability
+            WHERE trainer_id = %s
+            ORDER BY availability_id
+            """,
+            (trainer_id,),
+        ).fetchall()
 
 
 # Returns the user data associated with a trainer
 def get_trainer_user(trainer_id):
-    trainer_user_id = None
-
-    for trainer in mock_db.trainers:
-        if trainer["user_id"] == trainer_id:
-            trainer_user_id = trainer["user_id"]
-            break
-
-    if trainer_user_id is None:
-        return None
-
-    for user in mock_db.users:
-        if user["user_id"] == trainer_user_id:
-            return user
-
-    return None
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT u.*
+            FROM app_user u
+            JOIN trainer t ON t.user_id = u.user_id
+            WHERE t.user_id = %s
+            """,
+            (trainer_id,),
+        ).fetchone()
 
 
 def get_all_trainers():
-    trainers = []
-
-    for trainer in mock_db.trainers:
-        for user in mock_db.users:
-            if user["user_id"] == trainer["user_id"]:
-                trainers.append(user)
-                break
-
-    return trainers
+    with get_connection() as conn:
+        return conn.execute("""
+            SELECT u.*
+            FROM app_user u
+            JOIN trainer t ON t.user_id = u.user_id
+            ORDER BY u.user_id
+            """).fetchall()
 
 
 # Inserts a new trainer availability
@@ -227,21 +271,24 @@ def insert_trainer_availability(
     if isinstance(end_time, str):
         end_time = time.fromisoformat(end_time)
 
-    availability_id = mock_db.next_availability_id
-
-    mock_db.trainer_availabilities.append(
-        {
-            "availability_id": availability_id,
-            "trainer_id": trainer_id,
-            "is_recurring": is_recurring,
-            "day_of_week": day_of_week,
-            "specific_date": specific_date,
-            "start_time": start_time,
-            "end_time": end_time,
-        }
-    )
-
-    mock_db.next_availability_id += 1
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO trainer_availability (
+                trainer_id, is_recurring, day_of_week,
+                specific_date, start_time, end_time
+            )
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
+            (
+                trainer_id,
+                is_recurring,
+                day_of_week,
+                specific_date,
+                start_time,
+                end_time,
+            ),
+        )
 
     return True
 
@@ -264,27 +311,42 @@ def update_trainer_availability(
     if isinstance(end_time, str):
         end_time = time.fromisoformat(end_time)
 
-    for availability in mock_db.trainer_availabilities:
-        if availability["availability_id"] == availability_id:
-            availability["is_recurring"] = is_recurring
-            availability["day_of_week"] = day_of_week
-            availability["specific_date"] = specific_date
-            availability["start_time"] = start_time
-            availability["end_time"] = end_time
+    with get_connection() as conn:
+        result = conn.execute(
+            """
+            UPDATE trainer_availability
+            SET is_recurring = %s,
+                day_of_week = %s,
+                specific_date = %s,
+                start_time = %s,
+                end_time = %s
+            WHERE availability_id = %s
+            """,
+            (
+                is_recurring,
+                day_of_week,
+                specific_date,
+                start_time,
+                end_time,
+                availability_id,
+            ),
+        )
 
-            return True
-
-    return False
+    return result.rowcount > 0
 
 
 # Deletes an existing trainer availability
 def delete_trainer_availability(availability_id):
-    for availability in mock_db.trainer_availabilities:
-        if availability["availability_id"] == availability_id:
-            mock_db.trainer_availabilities.remove(availability)
-            return True
+    with get_connection() as conn:
+        result = conn.execute(
+            """
+            DELETE FROM trainer_availability
+            WHERE availability_id = %s
+            """,
+            (availability_id,),
+        )
 
-    return False
+    return result.rowcount > 0
 
 
 # ========================================================================
@@ -293,47 +355,46 @@ def delete_trainer_availability(availability_id):
 
 
 def get_health_metric(user_id):
-    metrics = []
-
-    for metric in mock_db.health_metrics:
-        if metric["member_id"] == user_id:
-            metrics.append(metric)
-
-    return metrics
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT *
+            FROM health_metric
+            WHERE member_id = %s
+            ORDER BY metric_id
+            """,
+            (user_id,),
+        ).fetchall()
 
 
 # Returns the most recent health metric by date and time
 def get_latest_metric(user_id):
-    metrics = get_health_metric(user_id)
-
-    if not metrics:
-        return None
-
-    latest_metric = metrics[0]
-
-    for metric in metrics:
-        if metric["recorded_at"] > latest_metric["recorded_at"]:
-            latest_metric = metric
-
-    return latest_metric
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT *
+            FROM health_metric
+            WHERE member_id = %s
+            ORDER BY recorded_at DESC
+            LIMIT 1
+            """,
+            (user_id,),
+        ).fetchone()
 
 
 def insert_health_metric(user_id, weight, heart_rate, body_fat_pct, height_cm):
-    metric_id = mock_db.next_metric_id
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO health_metric (
+                member_id, weight_kg, heart_rate,
+                body_fat_pct, height_cm
+            )
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (user_id, weight, heart_rate, body_fat_pct, height_cm),
+        )
 
-    mock_db.health_metrics.append(
-        {
-            "metric_id": metric_id,
-            "member_id": user_id,
-            "weight_kg": weight,
-            "heart_rate": heart_rate,
-            "body_fat_pct": body_fat_pct,
-            "height_cm": height_cm,
-            "recorded_at": datetime.now(),
-        }
-    )
-
-    mock_db.next_metric_id += 1
     return True
 
 
@@ -343,58 +404,89 @@ def insert_health_metric(user_id, weight, heart_rate, body_fat_pct, height_cm):
 
 
 def get_goals(user_id):
-    goals = []
-
-    for goal in mock_db.goals:
-        if goal["member_id"] == user_id:
-            goals.append(goal)
-
-    return goals
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT *
+            FROM fitness_goal
+            WHERE member_id = %s
+            ORDER BY goal_id
+            """,
+            (user_id,),
+        ).fetchall()
 
 
 # Gets all of members goals from db and returns only the active ones
 def get_active_goals(user_id):
-    goals = []
-
-    for goal in get_goals(user_id):
-        if goal["status"] == "active":
-            goals.append(goal)
-
-    return goals
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT *
+            FROM fitness_goal
+            WHERE member_id = %s
+              AND status = 'active'
+            ORDER BY goal_id
+            """,
+            (user_id,),
+        ).fetchall()
 
 
 def insert_goal(user_id, goal_type, target_value):
-    goal_id = mock_db.next_goal_id
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO fitness_goal (
+                member_id, goal_type, target_value
+            )
+            VALUES (%s, %s, %s)
+            """,
+            (user_id, goal_type, target_value),
+        )
 
-    mock_db.goals.append(
-        {
-            "goal_id": goal_id,
-            "member_id": user_id,
-            "goal_type": goal_type,
-            "target_value": target_value,
-            "status": "active",
-        }
-    )
-
-    mock_db.next_goal_id += 1
     return True
 
 
 def update_goal(user_id, goal_id, goal_type=None, target_value=None, status=None):
-    for goal in mock_db.goals:
-        if goal["goal_id"] == goal_id and goal["member_id"] == user_id:
-            if goal_type is not None:
-                goal["goal_type"] = goal_type
+    updates = {}
 
-            if target_value is not None:
-                goal["target_value"] = target_value
+    if goal_type is not None:
+        updates["goal_type"] = goal_type
 
-            if status is not None:
-                goal["status"] = status
+    if target_value is not None:
+        updates["target_value"] = target_value
 
-            return True
+    if status is not None:
+        updates["status"] = status
 
-    return False
+    with get_connection() as conn:
+        if not updates:
+            result = conn.execute(
+                """
+                SELECT 1
+                FROM fitness_goal
+                WHERE goal_id = %s AND member_id = %s
+                """,
+                (goal_id, user_id),
+            ).fetchone()
+
+            return result is not None
+
+        columns = list(updates.keys())
+
+        query = sql.SQL(
+            "UPDATE fitness_goal SET {} WHERE goal_id = %s AND member_id = %s"
+        ).format(
+            sql.SQL(", ").join(
+                sql.SQL("{} = %s").format(sql.Identifier(column)) for column in columns
+            )
+        )
+
+        values = [updates[column] for column in columns]
+        values.extend([goal_id, user_id])
+
+        result = conn.execute(query, values)
+
+    return result.rowcount > 0
 
 
 # ========================================================================
@@ -404,256 +496,289 @@ def update_goal(user_id, goal_id, goal_type=None, target_value=None, status=None
 
 # Gets all class registrations for a given user
 def get_taking(user_id):
-    taking = []
-
-    for entry in mock_db.books:
-        if entry["member_id"] == user_id:
-            taking.append(entry)
-
-    return taking
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT *
+            FROM books
+            WHERE member_id = %s
+            ORDER BY session_id
+            """,
+            (user_id,),
+        ).fetchall()
 
 
 # Gets all upcoming classes for a given user
 def get_upcoming_classes(user_id):
-    taking = get_taking(user_id)
-    upcoming_classes = []
     current_time = datetime.now()
 
-    for entry in taking:
-        for session in mock_db.sessions:
-            if (
-                entry["session_id"] == session["session_id"]
-                and session["start_time"] > current_time
-                and session["status"] == "scheduled"
-            ):
-                upcoming_classes.append(session)
-
-    return upcoming_classes
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT s.*
+            FROM session s
+            JOIN books b ON b.session_id = s.session_id
+            WHERE b.member_id = %s
+              AND s.start_time > %s
+              AND s.status = 'scheduled'
+            ORDER BY s.start_time
+            """,
+            (user_id, current_time),
+        ).fetchall()
 
 
 # Gets all past classes for a given user
 def get_past_classes(user_id):
-    taking = get_taking(user_id)
-    past_classes = []
     current_time = datetime.now()
 
-    for entry in taking:
-        for session in mock_db.sessions:
-            if (
-                entry["session_id"] == session["session_id"]
-                and session["end_time"] < current_time
-            ):
-                past_classes.append(session)
-
-    return past_classes
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT s.*
+            FROM session s
+            JOIN books b ON b.session_id = s.session_id
+            WHERE b.member_id = %s
+              AND s.end_time < %s
+            ORDER BY s.start_time
+            """,
+            (user_id, current_time),
+        ).fetchall()
 
 
 # Gets available upcoming group fitness classes
 def get_available_group_fitness_classes(user_id):
-    available_classes = []
     current_time = datetime.now()
-    registered_classes = get_taking(user_id)
 
-    for session in mock_db.sessions:
-        if (
-            session["session_type"] != "group"
-            or session["status"] != "scheduled"
-            or session["start_time"] <= current_time
-        ):
-            continue
-
-        # Exclude classes the member is already registered for
-        if any(
-            entry["session_id"] == session["session_id"] for entry in registered_classes
-        ):
-            continue
-
-        # Check whether the class has available capacity
-        registration_count = 0
-
-        for entry in mock_db.books:
-            if entry["session_id"] == session["session_id"]:
-                registration_count += 1
-
-        if registration_count < session["capacity"]:
-            available_classes.append(session)
-
-    return available_classes
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT s.*
+            FROM session s
+            WHERE s.session_type = 'group'
+              AND s.status = 'scheduled'
+              AND s.start_time > %s
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM books b
+                  WHERE b.member_id = %s
+                    AND b.session_id = s.session_id
+              )
+              AND (
+                  SELECT COUNT(*)
+                  FROM books b
+                  WHERE b.session_id = s.session_id
+              ) < s.capacity
+            ORDER BY s.start_time
+            """,
+            (current_time, user_id),
+        ).fetchall()
 
 
 # Checks whether a member is already registered for a class
 def is_member_registered(user_id, class_id):
-    registered_classes = get_taking(user_id)
+    with get_connection() as conn:
+        result = conn.execute(
+            """
+            SELECT 1
+            FROM books
+            WHERE member_id = %s AND session_id = %s
+            """,
+            (user_id, class_id),
+        ).fetchone()
 
-    for entry in registered_classes:
-        if entry["session_id"] == class_id:
-            return True
-
-    return False
+    return result is not None
 
 
 # Checks whether a class conflicts with the member's schedule
 def has_schedule_conflict(user_id, class_id):
-    selected_class = None
+    with get_connection() as conn:
+        selected_class = conn.execute(
+            """
+            SELECT start_time, end_time
+            FROM session
+            WHERE session_id = %s
+            """,
+            (class_id,),
+        ).fetchone()
 
-    for session in mock_db.sessions:
-        if session["session_id"] == class_id:
-            selected_class = session
-            break
+        if selected_class is None:
+            return False
 
-    if selected_class is None:
-        return False
+        result = conn.execute(
+            """
+            SELECT 1
+            FROM books b
+            JOIN session s ON s.session_id = b.session_id
+            WHERE b.member_id = %s
+              AND s.session_id <> %s
+              AND s.status = 'scheduled'
+              AND tsrange(s.start_time, s.end_time)
+                  && tsrange(%s, %s)
+            LIMIT 1
+            """,
+            (
+                user_id,
+                class_id,
+                selected_class["start_time"],
+                selected_class["end_time"],
+            ),
+        ).fetchone()
 
-    selected_start = selected_class["start_time"]
-    selected_end = selected_class["end_time"]
-
-    registered_classes = get_taking(user_id)
-
-    for entry in registered_classes:
-        for session in mock_db.sessions:
-            if (
-                session["session_id"] == entry["session_id"]
-                and session["session_id"] != class_id
-                and session["status"] == "scheduled"
-            ):
-                existing_start = session["start_time"]
-                existing_end = session["end_time"]
-
-                if selected_start < existing_end and selected_end > existing_start:
-                    return True
-
-    return False
+    return result is not None
 
 
 # Checks whether a class has reached its registration capacity
 def is_class_full(class_id):
-    selected_class = None
+    with get_connection() as conn:
+        selected_class = conn.execute(
+            """
+            SELECT capacity
+            FROM session
+            WHERE session_id = %s
+            """,
+            (class_id,),
+        ).fetchone()
 
-    for session in mock_db.sessions:
-        if session["session_id"] == class_id:
-            selected_class = session
-            break
+        if selected_class is None:
+            return True
 
-    if selected_class is None:
-        return True
+        result = conn.execute(
+            """
+            SELECT COUNT(*) AS registration_count
+            FROM books
+            WHERE session_id = %s
+            """,
+            (class_id,),
+        ).fetchone()
 
-    registration_count = 0
-
-    for entry in mock_db.books:
-        if entry["session_id"] == class_id:
-            registration_count += 1
-
-    return registration_count >= selected_class["capacity"]
+    return result["registration_count"] >= selected_class["capacity"]
 
 
 # Registers a member for a class
 def register_member_for_class(user_id, class_id):
-    mock_db.books.append(
-        {
-            "member_id": user_id,
-            "session_id": class_id,
-        }
-    )
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO books (member_id, session_id)
+            VALUES (%s, %s)
+            """,
+            (user_id, class_id),
+        )
 
     return True
 
 
 # Cancels a user's booking for a class
 def cancel_booking(user_id, class_id):
-    for entry in mock_db.books:
-        if entry["member_id"] == user_id and entry["session_id"] == class_id:
-            mock_db.books.remove(entry)
-            return True
+    with get_connection() as conn:
+        result = conn.execute(
+            """
+            DELETE FROM books
+            WHERE member_id = %s AND session_id = %s
+            """,
+            (user_id, class_id),
+        )
 
-    return False
+    return result.rowcount > 0
 
 
 # Filters provided booking slots down to ones where trainer is available
 def get_available_trainer_slots(trainer_id, booking_slots, exclude_class_id=None):
     available_slots = []
 
-    for slot in booking_slots:
-        start_time = slot["start_time"]
-        end_time = slot["end_time"]
+    with get_connection() as conn:
+        for slot in booking_slots:
+            result = conn.execute(
+                """
+                SELECT 1
+                FROM session
+                WHERE trainer_id = %s
+                  AND status = 'scheduled'
+                  AND (%s::INTEGER IS NULL OR session_id <> %s)
+                  AND tsrange(start_time, end_time)
+                      && tsrange(%s, %s)
+                LIMIT 1
+                """,
+                (
+                    trainer_id,
+                    exclude_class_id,
+                    exclude_class_id,
+                    slot["start_time"],
+                    slot["end_time"],
+                ),
+            ).fetchone()
 
-        is_available = True
-
-        for session in mock_db.sessions:
-            if (
-                session["trainer_id"] == trainer_id
-                and session["session_id"] != exclude_class_id
-                and session["status"] == "scheduled"
-            ):
-                session_start = session["start_time"]
-                session_end = session["end_time"]
-
-                if start_time < session_end and end_time > session_start:
-                    is_available = False
-                    break
-
-        if is_available:
-            available_slots.append(slot)
+            if result is None:
+                available_slots.append(slot)
 
     return available_slots
 
 
 # Finds an available room for a given time slot
 def get_available_room(start_time, end_time, exclude_class_id=None):
-    for room in mock_db.rooms:
-        room_available = True
+    with get_connection() as conn:
+        result = conn.execute(
+            """
+            SELECT r.room_id
+            FROM room r
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM session s
+                WHERE s.room_id = r.room_id
+                  AND s.status = 'scheduled'
+                  AND (%s::INTEGER IS NULL OR s.session_id <> %s)
+                  AND tsrange(s.start_time, s.end_time)
+                      && tsrange(%s, %s)
+            )
+            ORDER BY r.room_id
+            LIMIT 1
+            """,
+            (
+                exclude_class_id,
+                exclude_class_id,
+                start_time,
+                end_time,
+            ),
+        ).fetchone()
 
-        for session in mock_db.sessions:
-            if session["session_id"] == exclude_class_id:
-                continue
-
-            if (
-                session["status"] == "scheduled"
-                and session["room_id"] == room["room_id"]
-            ):
-                session_start = session["start_time"]
-                session_end = session["end_time"]
-
-                if start_time < session_end and end_time > session_start:
-                    room_available = False
-                    break
-
-        if room_available:
-            return room["room_id"]
-
-    return None
+    return result["room_id"] if result else None
 
 
 def insert_group_fitness_class(
     name, trainer_id, start_time, end_time, room_id, capacity, admin_id
 ):
-    selected_room = None
+    with get_connection() as conn:
+        selected_room = conn.execute(
+            """
+            SELECT capacity
+            FROM room
+            WHERE room_id = %s
+            """,
+            (room_id,),
+        ).fetchone()
 
-    for room in mock_db.rooms:
-        if room["room_id"] == room_id:
-            selected_room = room
-            break
+        if selected_room is None or capacity > selected_room["capacity"]:
+            return False
 
-    if selected_room is None or capacity > selected_room["capacity"]:
-        return False
-
-    session_id = mock_db.next_session_id
-
-    mock_db.sessions.append(
-        {
-            "session_id": session_id,
-            "trainer_id": trainer_id,
-            "room_id": room_id,
-            "created_by_admin_id": admin_id,
-            "name": name,
-            "session_type": "group",
-            "status": "scheduled",
-            "capacity": capacity,
-            "start_time": start_time,
-            "end_time": end_time,
-        }
-    )
-
-    mock_db.next_session_id += 1
+        conn.execute(
+            """
+            INSERT INTO session (
+                trainer_id, room_id, created_by_admin_id,
+                name, session_type, start_time, end_time,
+                capacity, status
+            )
+            VALUES (%s, %s, %s, %s, 'group', %s, %s, %s, 'scheduled')
+            """,
+            (
+                trainer_id,
+                room_id,
+                admin_id,
+                name,
+                start_time,
+                end_time,
+                capacity,
+            ),
+        )
 
     return True
 
@@ -662,32 +787,28 @@ def insert_group_fitness_class(
 def insert_personal_training_session(
     user_id, trainer_id, trainer_name, start_time, end_time, room_id
 ):
-    session_id = mock_db.next_session_id
+    with get_connection() as conn:
+        result = conn.execute(
+            """
+            INSERT INTO session (
+                trainer_id, room_id, created_by_admin_id,
+                name, session_type, start_time, end_time,
+                capacity, status
+            )
+            VALUES (%s, %s, NULL, NULL, 'personal', %s, %s, 1, 'scheduled')
+            RETURNING session_id
+            """,
+            (trainer_id, room_id, start_time, end_time),
+        ).fetchone()
 
-    mock_db.sessions.append(
-        {
-            "session_id": session_id,
-            "trainer_id": trainer_id,
-            "room_id": room_id,
-            "created_by_admin_id": None,
-            "name": None,
-            "session_type": "personal",
-            "status": "scheduled",
-            "capacity": 1,
-            "start_time": start_time,
-            "end_time": end_time,
-        }
-    )
-
-    # Associate the member with the session
-    mock_db.books.append(
-        {
-            "member_id": user_id,
-            "session_id": session_id,
-        }
-    )
-
-    mock_db.next_session_id += 1
+        # Associate the member with the session
+        conn.execute(
+            """
+            INSERT INTO books (member_id, session_id)
+            VALUES (%s, %s)
+            """,
+            (user_id, result["session_id"]),
+        )
 
     return True
 
@@ -696,46 +817,54 @@ def insert_personal_training_session(
 def update_personal_training_session(
     class_id, trainer_id, trainer_name, start_time, end_time, room_id
 ):
-    for session in mock_db.sessions:
-        if session["session_id"] == class_id and session["session_type"] == "personal":
-            session["trainer_id"] = trainer_id
-            session["start_time"] = start_time
-            session["end_time"] = end_time
-            session["room_id"] = room_id
+    with get_connection() as conn:
+        result = conn.execute(
+            """
+            UPDATE session
+            SET trainer_id = %s,
+                start_time = %s,
+                end_time = %s,
+                room_id = %s
+            WHERE session_id = %s
+              AND session_type = 'personal'
+            """,
+            (trainer_id, start_time, end_time, room_id, class_id),
+        )
 
-            return True
-
-    return False
+    return result.rowcount > 0
 
 
 # Returns all upcoming sessions for a specific trainer
 def get_upcoming_trainer_sessions(trainer_id):
-    trainer_sessions = []
     current_time = datetime.now()
 
-    for session in mock_db.sessions:
-        if (
-            session["trainer_id"] == trainer_id
-            and session["status"] == "scheduled"
-            and session["start_time"] >= current_time
-        ):
-            trainer_sessions.append(session)
-
-    return trainer_sessions
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT *
+            FROM trainer_schedule
+            WHERE trainer_id = %s
+              AND status = 'scheduled'
+              AND start_time >= %s
+            ORDER BY start_time
+            """,
+            (trainer_id, current_time),
+        ).fetchall()
 
 
 # Returns all members registered for a class
 def get_class_members(class_id):
-    members = []
-
-    for registration in mock_db.books:
-        if registration["session_id"] == class_id:
-            for user in mock_db.users:
-                if user["user_id"] == registration["member_id"]:
-                    members.append(user)
-                    break
-
-    return members
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT u.*
+            FROM app_user u
+            JOIN books b ON b.member_id = u.user_id
+            WHERE b.session_id = %s
+            ORDER BY u.user_id
+            """,
+            (class_id,),
+        ).fetchall()
 
 
 # Checks whether a trainer is available for a given time slot
@@ -748,96 +877,140 @@ def is_trainer_available(
 
     day_of_week = (class_date.weekday() + 1) % 7
 
-    availabilities = get_specific_trainer_availability(trainer_id)
+    with get_connection() as conn:
+        has_matching_availability = conn.execute(
+            """
+            SELECT 1
+            FROM trainer_availability
+            WHERE trainer_id = %s
+              AND (
+                  (is_recurring = TRUE AND day_of_week = %s)
+                  OR
+                  (is_recurring = FALSE AND specific_date = %s)
+              )
+              AND start_time <= %s
+              AND end_time >= %s
+            LIMIT 1
+            """,
+            (
+                trainer_id,
+                day_of_week,
+                class_date,
+                start_time,
+                end_time,
+            ),
+        ).fetchone()
 
-    has_matching_availability = False
+        if has_matching_availability is None:
+            return False
 
-    for availability in availabilities:
-        if availability["is_recurring"]:
-            if availability["day_of_week"] != day_of_week:
-                continue
-        else:
-            if availability["specific_date"] != class_date:
-                continue
+        conflicting_session = conn.execute(
+            """
+            SELECT 1
+            FROM session
+            WHERE trainer_id = %s
+              AND status = 'scheduled'
+              AND (%s::INTEGER IS NULL OR session_id <> %s)
+              AND tsrange(start_time, end_time)
+                  && tsrange(%s, %s)
+            LIMIT 1
+            """,
+            (
+                trainer_id,
+                exclude_class_id,
+                exclude_class_id,
+                start_datetime,
+                end_datetime,
+            ),
+        ).fetchone()
 
-        if (
-            availability["start_time"] <= start_time
-            and availability["end_time"] >= end_time
-        ):
-            has_matching_availability = True
-            break
-
-    if not has_matching_availability:
-        return False
-
-    booking_slots = [
-        {
-            "start_time": start_datetime,
-            "end_time": end_datetime,
-        }
-    ]
-
-    available_slots = get_available_trainer_slots(
-        trainer_id, booking_slots, exclude_class_id
-    )
-
-    return len(available_slots) > 0
+    return conflicting_session is None
 
 
 def get_available_rooms(start_time, end_time, exclude_class_id=None):
-    available_rooms = []
+    with get_connection() as conn:
+        results = conn.execute(
+            """
+            SELECT r.room_id
+            FROM room r
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM session s
+                WHERE s.room_id = r.room_id
+                  AND s.status = 'scheduled'
+                  AND (%s::INTEGER IS NULL OR s.session_id <> %s)
+                  AND tsrange(s.start_time, s.end_time)
+                      && tsrange(%s, %s)
+            )
+            ORDER BY r.room_id
+            """,
+            (
+                exclude_class_id,
+                exclude_class_id,
+                start_time,
+                end_time,
+            ),
+        ).fetchall()
 
-    for room in mock_db.rooms:
-        room_available = True
-
-        for session in mock_db.sessions:
-            if (
-                session["session_id"] != exclude_class_id
-                and session["status"] == "scheduled"
-                and session["room_id"] == room["room_id"]
-            ):
-                session_start = session["start_time"]
-                session_end = session["end_time"]
-
-                if start_time < session_end and end_time > session_start:
-                    room_available = False
-                    break
-
-        if room_available:
-            available_rooms.append(room["room_id"])
-
-    return available_rooms
+    return [room["room_id"] for room in results]
 
 
 def get_all_classes():
-    return mock_db.sessions
+    with get_connection() as conn:
+        return conn.execute("SELECT * FROM session ORDER BY session_id").fetchall()
 
 
 def update_group_fitness_class(class_id, trainer_id, start_time, end_time, room_id):
-    for session in mock_db.sessions:
-        if session["session_id"] == class_id and session["session_type"] == "group":
-            selected_room = get_room(room_id)
+    with get_connection() as conn:
+        selected_room = conn.execute(
+            """
+            SELECT capacity
+            FROM room
+            WHERE room_id = %s
+            """,
+            (room_id,),
+        ).fetchone()
 
-            if selected_room is None:
-                return False
+        if selected_room is None:
+            return False
 
-            session["trainer_id"] = trainer_id
-            session["start_time"] = start_time
-            session["end_time"] = end_time
-            session["room_id"] = room_id
-            session["capacity"] = selected_room["capacity"]
+        result = conn.execute(
+            """
+            UPDATE session
+            SET trainer_id = %s,
+                start_time = %s,
+                end_time = %s,
+                room_id = %s,
+                capacity = %s
+            WHERE session_id = %s
+              AND session_type = 'group'
+            """,
+            (
+                trainer_id,
+                start_time,
+                end_time,
+                room_id,
+                selected_room["capacity"],
+                class_id,
+            ),
+        )
 
-            return True
+    return result.rowcount > 0
 
-    return False
 
 # Returns the trainer associated with a class
 def get_class_trainer(class_id):
-    for session in mock_db.sessions:
-        if session["session_id"] == class_id:
-            return get_trainer_user(session["trainer_id"])
-
-    return None
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT u.*
+            FROM app_user u
+            JOIN trainer t ON t.user_id = u.user_id
+            JOIN session s ON s.trainer_id = t.user_id
+            WHERE s.session_id = %s
+            """,
+            (class_id,),
+        ).fetchone()
 
 
 # ========================================================================
@@ -847,55 +1020,55 @@ def get_class_trainer(class_id):
 
 # Returns all equipment
 def get_all_equipment():
-    return mock_db.equipment
+    with get_connection() as conn:
+        return conn.execute("SELECT * FROM equipment ORDER BY equipment_id").fetchall()
 
 
 # Inserts a new maintenance issue
 def insert_maintenance_issue(equipment_id, room_id, assigned_admin_id, description):
-    issue_id = mock_db.next_issue_id
-
-    mock_db.maintenance_issues.append(
-        {
-            "issue_id": issue_id,
-            "equipment_id": equipment_id,
-            "room_id": room_id,
-            "assigned_admin_id": assigned_admin_id,
-            "description": description,
-            "status": "open",
-            "resolved_at": None,
-        }
-    )
-
-    mock_db.next_issue_id += 1
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO maintenance_issue (
+                equipment_id, room_id, assigned_admin_id, description
+            )
+            VALUES (%s, %s, %s, %s)
+            """,
+            (equipment_id, room_id, assigned_admin_id, description),
+        )
 
     return True
 
 
 # Returns all maintenance issues
 def get_all_maintenance_issues():
-    return mock_db.maintenance_issues
+    with get_connection() as conn:
+        return conn.execute(
+            "SELECT * FROM maintenance_issue ORDER BY issue_id"
+        ).fetchall()
 
 
 # Returns equipment by ID
 def get_equipment(equipment_id):
-    for equipment_entry in mock_db.equipment:
-        if equipment_entry["equipment_id"] == equipment_id:
-            return equipment_entry
-
-    return None
+    with get_connection() as conn:
+        return conn.execute(
+            "SELECT * FROM equipment WHERE equipment_id = %s",
+            (equipment_id,),
+        ).fetchone()
 
 
 # Returns all rooms
 def get_all_rooms():
-    return mock_db.rooms
+    with get_connection() as conn:
+        return conn.execute("SELECT * FROM room ORDER BY room_id").fetchall()
 
 
 def get_room(room_id):
-    for room in mock_db.rooms:
-        if room["room_id"] == room_id:
-            return room
-
-    return None
+    with get_connection() as conn:
+        return conn.execute(
+            "SELECT * FROM room WHERE room_id = %s",
+            (room_id,),
+        ).fetchone()
 
 
 # Updates the status of a maintenance issue
@@ -905,15 +1078,17 @@ def update_maintenance_issue(issue_id, status):
     if status not in valid_statuses:
         return False
 
-    for issue in mock_db.maintenance_issues:
-        if issue["issue_id"] == issue_id:
-            issue["status"] = status
+    resolved_at = datetime.now() if status == "resolved" else None
 
-            if status == "resolved":
-                issue["resolved_at"] = datetime.now()
-            else:
-                issue["resolved_at"] = None
+    with get_connection() as conn:
+        result = conn.execute(
+            """
+            UPDATE maintenance_issue
+            SET status = %s,
+                resolved_at = %s
+            WHERE issue_id = %s
+            """,
+            (status, resolved_at, issue_id),
+        )
 
-            return True
-
-    return False
+    return result.rowcount > 0
