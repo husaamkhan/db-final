@@ -481,8 +481,7 @@ def cancel_booking(user_id, class_id):
 
 
 # Filters provided booking slots down to ones where trainer is available
-# Used for registering member in 1 hour personal training sessions
-def get_available_trainer_slots(trainer_id, booking_slots):
+def get_available_trainer_slots(trainer_id, booking_slots, exclude_class_id=None):
     available_slots = []
 
     for slot in booking_slots:
@@ -496,6 +495,7 @@ def get_available_trainer_slots(trainer_id, booking_slots):
                 for class_entry in mock_db.classes:
                     if (
                         class_entry["class_id"] == lead["class_id"]
+                        and class_entry["class_id"] != exclude_class_id
                         and class_entry["status"] == "scheduled"
                     ):
                         class_start = class_entry["start_time"]
@@ -746,7 +746,9 @@ def delete_trainer_availability(availability_id):
 
 
 # Checks whether a trainer is available for a given time slot
-def is_trainer_available(trainer_id, start_datetime, end_datetime):
+def is_trainer_available(
+    trainer_id, start_datetime, end_datetime, exclude_class_id=None
+):
     class_date = start_datetime.date()
     start_time = start_datetime.time()
     end_time = end_datetime.time()
@@ -783,13 +785,13 @@ def is_trainer_available(trainer_id, start_datetime, end_datetime):
     ]
 
     available_slots = get_available_trainer_slots(
-        trainer_id, booking_slots
+        trainer_id, booking_slots, exclude_class_id
     )
 
     return len(available_slots) > 0
 
 
-def get_available_rooms(start_time, end_time):
+def get_available_rooms(start_time, end_time, exclude_class_id=None):
     available_rooms = []
 
     for candidate_room in range(101, 111):
@@ -797,7 +799,8 @@ def get_available_rooms(start_time, end_time):
 
         for class_entry in mock_db.classes:
             if (
-                class_entry["status"] == "scheduled"
+                class_entry["class_id"] != exclude_class_id
+                and class_entry["status"] == "scheduled"
                 and class_entry["room_id"] == candidate_room
             ):
                 class_start = class_entry["start_time"]
@@ -811,3 +814,42 @@ def get_available_rooms(start_time, end_time):
             available_rooms.append(candidate_room)
 
     return available_rooms
+
+
+def get_all_classes():
+    return mock_db.classes
+
+
+def update_group_fitness_class(class_id, trainer_id, start_time, end_time, room_id):
+    for class_entry in mock_db.classes:
+        if (
+            class_entry["class_id"] == class_id
+            and class_entry["session_type"] == "group fitness"
+        ):
+            class_entry["start_time"] = start_time
+            class_entry["end_time"] = end_time
+            class_entry["room_id"] = room_id
+
+            for lead in mock_db.leads:
+                if lead["class_id"] == class_id:
+                    lead["trainer_id"] = trainer_id
+                    return True
+
+            mock_db.leads.append(
+                {
+                    "trainer_id": trainer_id,
+                    "class_id": class_id,
+                }
+            )
+            return True
+
+    return False
+
+
+# Returns the trainer associated with a class
+def get_class_trainer(class_id):
+    for lead in mock_db.leads:
+        if lead["class_id"] == class_id:
+            return get_trainer_user(lead["trainer_id"])
+
+    return None

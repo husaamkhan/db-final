@@ -25,18 +25,10 @@ class Admin(User):
 
             input("\nPress Enter to continue...")
 
-    def create_new_class(self):
-        print("\nCreate New Class")
-        print("----------------")
-
-        name = input("\nEnter class name: ").strip()
-
-        if not name:
-            print("\nClass name cannot be empty.")
-            return
-
+    # Collects and validates the schedule, instructor, and room for a class
+    def select_class_schedule(self, exclude_class_id=None):
         try:
-            class_date = date.fromisoformat(input("Enter class date (YYYY-MM-DD): "))
+            class_date = date.fromisoformat(input("\nEnter class date (YYYY-MM-DD): "))
 
             start_time = time.fromisoformat(input("Enter class start time (HH:MM): "))
 
@@ -44,18 +36,18 @@ class Admin(User):
 
         except ValueError:
             print("\nInvalid date or time format.")
-            return
+            return None
 
         start_datetime = datetime.combine(class_date, start_time)
         end_datetime = datetime.combine(class_date, end_time)
 
         if start_datetime <= datetime.now():
             print("\nClass must be scheduled for a future date and time.")
-            return
+            return None
 
         if end_datetime <= start_datetime:
             print("\nEnd time must be later than start time.")
-            return
+            return None
 
         # Find trainers available for the selected time
         trainers = db.get_all_trainers()
@@ -66,36 +58,33 @@ class Admin(User):
                 trainer["user_id"],
                 start_datetime,
                 end_datetime,
+                exclude_class_id=exclude_class_id,
             ):
                 available_trainers.append(trainer)
 
         if not available_trainers:
             print("\nNo instructors are available for this time.")
-            return
+            return None
 
         print("\nAvailable Instructors")
         print("---------------------")
 
         for index, trainer in enumerate(available_trainers, start=1):
-            print(
-                f"{index}. {trainer['first_name']} "
-                f"{trainer['last_name']}"
-            )
+            print(f"{index}. {trainer['first_name']} {trainer['last_name']}")
 
-        # Select instructor
         try:
             choice = int(input("\nSelect an instructor (0 to go back): "))
 
             if choice == 0:
-                return
+                return None
 
             if choice < 1 or choice > len(available_trainers):
                 print("\nInvalid selection.")
-                return
+                return None
 
         except ValueError:
             print("\nInvalid selection.")
-            return
+            return None
 
         selected_trainer = available_trainers[choice - 1]
 
@@ -103,11 +92,12 @@ class Admin(User):
         available_rooms = db.get_available_rooms(
             start_datetime,
             end_datetime,
+            exclude_class_id=exclude_class_id,
         )
 
         if not available_rooms:
             print("\nNo rooms are available for this time.")
-            return
+            return None
 
         print("\nAvailable Rooms")
         print("----------------")
@@ -115,22 +105,45 @@ class Admin(User):
         for index, room_id in enumerate(available_rooms, start=1):
             print(f"{index}. Room {room_id}")
 
-        # Select room
         try:
             choice = int(input("\nSelect a room (0 to go back): "))
 
             if choice == 0:
-                return
+                return None
 
             if choice < 1 or choice > len(available_rooms):
                 print("\nInvalid selection.")
-                return
+                return None
 
         except ValueError:
             print("\nInvalid selection.")
-            return
+            return None
 
         selected_room = available_rooms[choice - 1]
+
+        return (
+            start_datetime,
+            end_datetime,
+            selected_trainer,
+            selected_room,
+        )
+
+    def create_new_class(self):
+        print("\nCreate New Class")
+        print("----------------")
+
+        name = input("\nEnter class name: ").strip()
+
+        if not name:
+            print("\nClass name cannot be empty.")
+            return
+
+        schedule = self.select_class_schedule()
+
+        if schedule is None:
+            return
+
+        start_datetime, end_datetime, selected_trainer, selected_room = schedule
 
         # Enter class capacity
         try:
@@ -148,8 +161,11 @@ class Admin(User):
         print("\nConfirm New Class")
         print("-----------------")
         print(f"Class Name: {name}")
-        print(f"Date: {class_date.strftime('%b %d, %Y')}")
-        print(f"Time: {start_time.strftime('%H:%M')} - {end_time.strftime('%H:%M')}")
+        print(f"Date: {start_datetime.strftime('%b %d, %Y')}")
+        print(
+            f"Time: {start_datetime.strftime('%H:%M')} - "
+            f"{end_datetime.strftime('%H:%M')}"
+        )
         print(
             f"Instructor: {selected_trainer['first_name']} "
             f"{selected_trainer['last_name']}"
@@ -163,7 +179,6 @@ class Admin(User):
             print("\nClass creation cancelled.")
             return
 
-        # Insert new class into database
         result = db.insert_group_fitness_class(
             name,
             selected_trainer["user_id"],
@@ -178,18 +193,116 @@ class Admin(User):
         else:
             print("\nFailed to create class.")
 
+    def update_class_schedule(self):
+        print("\nUpdate Class Schedule")
+        print("---------------------")
+
+        classes = db.get_all_classes()
+        scheduled_classes = []
+
+        for class_entry in classes:
+            if (
+                class_entry["session_type"] == "group fitness"
+                and class_entry["status"] == "scheduled"
+            ):
+                scheduled_classes.append(class_entry)
+
+        if not scheduled_classes:
+            print("\nNo scheduled group fitness classes found.")
+            return
+
+        print("\nScheduled Group Fitness Classes")
+        print("--------------------------------")
+
+        for index, class_entry in enumerate(scheduled_classes, start=1):
+            trainer = db.get_class_trainer(class_entry["class_id"])
+
+            line = (
+                f"\n{index}. {class_entry['name']} - "
+                f"{class_entry['start_time'].strftime('%b %d, %Y %H:%M')} "
+            )
+
+            if trainer is not None:
+                print(
+                    f"\n{index}. {class_entry['name']} - "
+                    f"{class_entry['start_time'].strftime('%b %d, %Y %H:%M')} "
+                    f"- Trainer: {trainer['first_name']} {trainer['last_name']}"
+                )
+
+            else:
+                line = f"{line} - Trainer: Unknown Trainer"
+        try:
+            choice = int(input("\nSelect a class to update (0 to go back): "))
+
+            if choice == 0:
+                return
+
+            if choice < 1 or choice > len(scheduled_classes):
+                print("\nInvalid selection.")
+                return
+
+        except ValueError:
+            print("\nInvalid selection.")
+            return
+
+        selected_class = scheduled_classes[choice - 1]
+
+        schedule = self.select_class_schedule(
+            exclude_class_id=selected_class["class_id"]
+        )
+
+        if schedule is None:
+            return
+
+        start_datetime, end_datetime, selected_trainer, selected_room = schedule
+
+        # Confirm updated class details
+        print("\nConfirm Class Schedule Update")
+        print("-----------------------------")
+        print(f"Class Name: {selected_class['name']}")
+        print(f"Date: {start_datetime.strftime('%b %d, %Y')}")
+        print(
+            f"Time: {start_datetime.strftime('%H:%M')} - "
+            f"{end_datetime.strftime('%H:%M')}"
+        )
+        print(
+            f"Instructor: {selected_trainer['first_name']} "
+            f"{selected_trainer['last_name']}"
+        )
+        print(f"Room: {selected_room}")
+        print(f"Capacity: {selected_class['capacity']}")
+
+        confirmation = input("\nUpdate this class schedule? (y/n): ").strip().lower()
+
+        if confirmation != "y":
+            print("\nClass schedule update cancelled.")
+            return
+
+        result = db.update_group_fitness_class(
+            selected_class["class_id"],
+            selected_trainer["user_id"],
+            start_datetime,
+            end_datetime,
+            selected_room,
+        )
+
+        if result:
+            print("\nClass schedule updated successfully.")
+        else:
+            print("\nFailed to update class schedule.")
+
     def manage_classes(self):
         print("\nManage Classes")
         print("--------------")
         print("1. Create New Class")
-        print("2. Modify Class")
+        print("2. Update Class")
 
         choice = input("\nSelect an option (0 to go back): ")
 
         if choice == "1":
             self.create_new_class()
         elif choice == "2":
-            pass
+            self.update_class()
         elif choice == "0":
             return
         else:

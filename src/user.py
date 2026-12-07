@@ -61,14 +61,11 @@ class User:
                 line = f"{start_time}-{end_time}"
 
                 if show_instructor_name:
-                    trainer_user = db.get_trainer_user(
-                        availability["trainer_id"]
-                    )
+                    trainer_user = db.get_trainer_user(availability["trainer_id"])
 
                     if trainer_user:
                         trainer_name = (
-                            f"{trainer_user['first_name']} "
-                            f"{trainer_user['last_name']}"
+                            f"{trainer_user['first_name']} {trainer_user['last_name']}"
                         )
                     else:
                         trainer_name = "Unknown Trainer"
@@ -98,20 +95,14 @@ class User:
                 start_time = self.format_time(availability["start_time"])
                 end_time = self.format_time(availability["end_time"])
 
-                line = (
-                    f"{specific_date.strftime('%b %d')}: "
-                    f"{start_time}-{end_time}"
-                )
+                line = f"{specific_date.strftime('%b %d')}: {start_time}-{end_time}"
 
                 if show_instructor_name:
-                    trainer_user = db.get_trainer_user(
-                        availability["trainer_id"]
-                    )
+                    trainer_user = db.get_trainer_user(availability["trainer_id"])
 
                     if trainer_user:
                         trainer_name = (
-                            f"{trainer_user['first_name']} "
-                            f"{trainer_user['last_name']}"
+                            f"{trainer_user['first_name']} {trainer_user['last_name']}"
                         )
                     else:
                         trainer_name = "Unknown Trainer"
@@ -143,14 +134,11 @@ class User:
                 line = f"Unknown date: {start_time}-{end_time}"
 
                 if show_instructor_name:
-                    trainer_user = db.get_trainer_user(
-                        availability["trainer_id"]
-                    )
+                    trainer_user = db.get_trainer_user(availability["trainer_id"])
 
                     if trainer_user:
                         trainer_name = (
-                            f"{trainer_user['first_name']} "
-                            f"{trainer_user['last_name']}"
+                            f"{trainer_user['first_name']} {trainer_user['last_name']}"
                         )
                     else:
                         trainer_name = "Unknown Trainer"
@@ -166,9 +154,7 @@ class User:
         # Returning sorted list to allow user selection when booking personal
         # training
         return (
-            recurring_availabilities
-            + specific_availabilities
-            + unknown_availabilities
+            recurring_availabilities + specific_availabilities + unknown_availabilities
         )
 
     # Formats a time value as HH:MM
