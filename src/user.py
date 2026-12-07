@@ -37,7 +37,8 @@ class User:
         counter = 1
         recurring_availabilities = []
 
-        print("\nRecurring Availability")
+        print("\nRecurring Availability:")
+
         for day_index, day in enumerate(days):
             day_availabilities = [
                 availability
@@ -48,31 +49,39 @@ class User:
 
             recurring_availabilities.extend(day_availabilities)
 
-            print(f"\n{day}:")
-            if day_availabilities:
-                for availability in day_availabilities:
-                    start_time = self.format_time(availability["start_time"])
-                    end_time = self.format_time(availability["end_time"])
+            if not day_availabilities:
+                continue
 
-                    line = f"{start_time} - {end_time}"
+            lines = []
 
-                    if show_instructor_name:
-                        trainer_user = db.get_trainer_user(availability["trainer_id"])
+            for availability in day_availabilities:
+                start_time = self.format_time(availability["start_time"])
+                end_time = self.format_time(availability["end_time"])
 
-                        if trainer_user:
-                            trainer_name = f"{trainer_user['first_name']} {trainer_user['last_name']}"
-                        else:
-                            trainer_name = "Unknown Trainer"
+                line = f"{start_time}-{end_time}"
 
-                        line = f"{line} - {trainer_name}"
+                if show_instructor_name:
+                    trainer_user = db.get_trainer_user(
+                        availability["trainer_id"]
+                    )
 
-                    if numbered:
-                        line = f"{counter}. {line}"
-                        counter += 1
+                    if trainer_user:
+                        trainer_name = (
+                            f"{trainer_user['first_name']} "
+                            f"{trainer_user['last_name']}"
+                        )
+                    else:
+                        trainer_name = "Unknown Trainer"
 
-                    print(line)
-            else:
-                print("No availability.")
+                    line = f"{line} - {trainer_name}"
+
+                if numbered:
+                    line = f"{counter}. {line}"
+                    counter += 1
+
+                lines.append(line)
+
+            print(f"{day}: {' | '.join(lines)}")
 
         specific_availabilities = [
             availability
@@ -81,32 +90,41 @@ class User:
             and availability["specific_date"] is not None
         ]
 
-        print("\nSpecific Availability")
-        for availability in specific_availabilities:
-            specific_date = availability["specific_date"]
+        print("\nSpecific Date Availability:")
 
-            start_time = self.format_time(availability["start_time"])
-            end_time = self.format_time(availability["end_time"])
+        if specific_availabilities:
+            for availability in specific_availabilities:
+                specific_date = availability["specific_date"]
+                start_time = self.format_time(availability["start_time"])
+                end_time = self.format_time(availability["end_time"])
 
-            line = f"[{specific_date}] {start_time} - {end_time}"
+                line = (
+                    f"{specific_date.strftime('%b %d')}: "
+                    f"{start_time}-{end_time}"
+                )
 
-            if show_instructor_name:
-                trainer_user = db.get_trainer_user(availability["trainer_id"])
-
-                if trainer_user:
-                    trainer_name = (
-                        f"{trainer_user['first_name']} {trainer_user['last_name']}"
+                if show_instructor_name:
+                    trainer_user = db.get_trainer_user(
+                        availability["trainer_id"]
                     )
-                else:
-                    trainer_name = "Unknown Trainer"
 
-                line = f"{line} - {trainer_name}"
+                    if trainer_user:
+                        trainer_name = (
+                            f"{trainer_user['first_name']} "
+                            f"{trainer_user['last_name']}"
+                        )
+                    else:
+                        trainer_name = "Unknown Trainer"
 
-            if numbered:
-                line = f"{counter}. {line}"
-                counter += 1
+                    line = f"{line} - {trainer_name}"
 
-            print(line)
+                if numbered:
+                    line = f"{counter}. {line}"
+                    counter += 1
+
+                print(line)
+        else:
+            print("None")
 
         unknown_availabilities = [
             availability
@@ -116,19 +134,23 @@ class User:
         ]
 
         if unknown_availabilities:
-            print("\nUnknown Date")
+            print("\nUnknown Date Availability:")
+
             for availability in unknown_availabilities:
                 start_time = self.format_time(availability["start_time"])
                 end_time = self.format_time(availability["end_time"])
 
-                line = f"Unknown date - {start_time} - {end_time}"
+                line = f"Unknown date: {start_time}-{end_time}"
 
                 if show_instructor_name:
-                    trainer_user = db.get_trainer_user(availability["trainer_id"])
+                    trainer_user = db.get_trainer_user(
+                        availability["trainer_id"]
+                    )
 
                     if trainer_user:
                         trainer_name = (
-                            f"{trainer_user['first_name']} {trainer_user['last_name']}"
+                            f"{trainer_user['first_name']} "
+                            f"{trainer_user['last_name']}"
                         )
                     else:
                         trainer_name = "Unknown Trainer"
@@ -144,7 +166,9 @@ class User:
         # Returning sorted list to allow user selection when booking personal
         # training
         return (
-            recurring_availabilities + specific_availabilities + unknown_availabilities
+            recurring_availabilities
+            + specific_availabilities
+            + unknown_availabilities
         )
 
     # Formats a time value as HH:MM

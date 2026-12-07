@@ -188,6 +188,18 @@ def get_trainer_user(trainer_id):
     return None
 
 
+def get_all_trainers():
+    trainers = []
+
+    for trainer in mock_db.trainers:
+        for user in mock_db.users:
+            if user["user_id"] == trainer["user_id"]:
+                trainers.append(user)
+                break
+
+    return trainers
+
+
 # ========================================================================
 # HEALTH METRIC HELPER FUNCTIONS
 # ========================================================================
@@ -525,6 +537,36 @@ def get_available_room(start_time, end_time):
     return None
 
 
+def insert_group_fitness_class(
+    name, trainer_id, start_time, end_time, room_id, capacity
+):
+    class_id = mock_db.next_class_id
+
+    mock_db.classes.append(
+        {
+            "class_id": class_id,
+            "name": name,
+            "session_type": "group fitness",
+            "status": "scheduled",
+            "capacity": capacity,
+            "room_id": room_id,
+            "start_time": start_time,
+            "end_time": end_time,
+        }
+    )
+
+    mock_db.leads.append(
+        {
+            "trainer_id": trainer_id,
+            "class_id": class_id,
+        }
+    )
+
+    mock_db.next_class_id += 1
+
+    return True
+
+
 # Takes personal training booking data and inserts into Sessions table
 def insert_personal_training_session(
     user_id, trainer_id, trainer_name, start_time, end_time, room_id
@@ -701,3 +743,71 @@ def delete_trainer_availability(availability_id):
             return True
 
     return False
+
+
+# Checks whether a trainer is available for a given time slot
+def is_trainer_available(trainer_id, start_datetime, end_datetime):
+    class_date = start_datetime.date()
+    start_time = start_datetime.time()
+    end_time = end_datetime.time()
+
+    day_of_week = (class_date.weekday() + 1) % 7
+
+    availabilities = get_specific_trainer_availability(trainer_id)
+
+    has_matching_availability = False
+
+    for availability in availabilities:
+        if availability["is_recurring"]:
+            if availability["day_of_week"] != day_of_week:
+                continue
+        else:
+            if availability["specific_date"] != class_date:
+                continue
+
+        if (
+            availability["start_time"] <= start_time
+            and availability["end_time"] >= end_time
+        ):
+            has_matching_availability = True
+            break
+
+    if not has_matching_availability:
+        return False
+
+    booking_slots = [
+        {
+            "start_time": start_datetime,
+            "end_time": end_datetime,
+        }
+    ]
+
+    available_slots = get_available_trainer_slots(
+        trainer_id, booking_slots
+    )
+
+    return len(available_slots) > 0
+
+
+def get_available_rooms(start_time, end_time):
+    available_rooms = []
+
+    for candidate_room in range(101, 111):
+        room_available = True
+
+        for class_entry in mock_db.classes:
+            if (
+                class_entry["status"] == "scheduled"
+                and class_entry["room_id"] == candidate_room
+            ):
+                class_start = class_entry["start_time"]
+                class_end = class_entry["end_time"]
+
+                if start_time < class_end and end_time > class_start:
+                    room_available = False
+                    break
+
+        if room_available:
+            available_rooms.append(candidate_room)
+
+    return available_rooms
