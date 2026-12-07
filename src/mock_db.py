@@ -1,11 +1,12 @@
 from datetime import date, datetime, time
 
 # Next IDs are for mocking autoincrement
-next_user_id            = 6
-next_goal_id            = 7
-next_metric_id          = 7
-next_class_id           = 10
-next_availability_id    = 7
+next_user_id = 6
+next_goal_id = 7
+next_metric_id = 7
+next_class_id = 10
+next_availability_id = 7
+next_issue_id = 1
 
 
 # ========================================================================
@@ -275,7 +276,7 @@ classes = [
         "room_id": 110,
         "start_time": datetime(2026, 12, 8, 12, 30),
         "end_time": datetime(2026, 12, 8, 13, 30),
-    }
+    },
 ]
 
 
@@ -367,4 +368,65 @@ trainer_availabilities = [
         "start_time": time(9, 0),
         "end_time": time(12, 0),
     },
+]
+
+
+# ========================================================================
+# EQUIPMENT TABLE
+# ========================================================================
+
+
+equipment = [
+    {
+        "equipment_id": 1,
+        "name": "Treadmill",
+        "status": "operational",
+    },
+    {
+        "equipment_id": 2,
+        "name": "Exercise Bike",
+        "status": "operational",
+    },
+    {
+        "equipment_id": 3,
+        "name": "Bench Press",
+        "status": "needs_repair",
+    },
+    {
+        "equipment_id": 4,
+        "name": "Leg Press Machine",
+        "status": "operational",
+    },
+    {
+        "equipment_id": 5,
+        "name": "Rowing Machine",
+        "status": "operational",
+    },
+]
+
+
+# ========================================================================
+# MAINTENANCE ISSUE TABLE
+# ========================================================================
+
+
+maintenance_issues = []
+
+
+# ========================================================================
+# ROOMS TABLE
+# ========================================================================
+
+
+rooms = [
+    {"room_id": 101},
+    {"room_id": 102},
+    {"room_id": 103},
+    {"room_id": 104},
+    {"room_id": 105},
+    {"room_id": 106},
+    {"room_id": 107},
+    {"room_id": 108},
+    {"room_id": 109},
+    {"room_id": 110},
 ]

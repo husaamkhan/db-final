@@ -8,6 +8,15 @@ from user_roles import Role
 # ========================================================================
 
 
+# Returns a user by ID
+def get_user(user_id):
+    for user in mock_db.users:
+        if user["user_id"] == user_id:
+            return user
+
+    return None
+
+
 def get_members_by_name(first_name, last_name):
     matching_members = []
 
@@ -853,3 +862,74 @@ def get_class_trainer(class_id):
             return get_trainer_user(lead["trainer_id"])
 
     return None
+
+
+# ========================================================================
+# MAINTENANCE/EQUIPMENT HELPER FUNCTIONS
+# ========================================================================
+
+
+# Returns all equipment
+def get_all_equipment():
+    return mock_db.equipment
+
+
+# Inserts a new maintenance issue
+def insert_maintenance_issue(equipment_id, room_id, assigned_admin_id, description):
+    issue_id = mock_db.next_issue_id
+
+    mock_db.maintenance_issues.append(
+        {
+            "issue_id": issue_id,
+            "equipment_id": equipment_id,
+            "room_id": room_id,
+            "assigned_admin_id": assigned_admin_id,
+            "description": description,
+            "status": "open",
+            "resolved_at": None,
+        }
+    )
+
+    mock_db.next_issue_id += 1
+
+    return True
+
+
+# Returns all maintenance issues
+def get_all_maintenance_issues():
+    return mock_db.maintenance_issues
+
+
+# Returns equipment by ID
+def get_equipment(equipment_id):
+    for equipment_entry in mock_db.equipment:
+        if equipment_entry["equipment_id"] == equipment_id:
+            return equipment_entry
+
+    return None
+
+
+# Returns all rooms
+def get_all_rooms():
+    return mock_db.rooms
+
+
+# Updates the status of a maintenance issue
+def update_maintenance_issue(issue_id, status):
+    valid_statuses = ["open", "in_progress", "resolved"]
+
+    if status not in valid_statuses:
+        return False
+
+    for issue in mock_db.maintenance_issues:
+        if issue["issue_id"] == issue_id:
+            issue["status"] = status
+
+            if status == "resolved":
+                issue["resolved_at"] = datetime.now()
+            else:
+                issue["resolved_at"] = None
+
+            return True
+
+    return False

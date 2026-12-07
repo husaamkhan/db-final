@@ -9,7 +9,7 @@ class Admin(User):
             print("\nAdmin Dashboard")
             print("----------------")
             print("1. Manage Classes")
-            print("2. Equipment Maintenance")
+            print("2. Manage Maintenance Issues")
             print("3. Log Out")
 
             choice = input("\nSelect an option: ")
@@ -17,13 +17,226 @@ class Admin(User):
             if choice == "1":
                 self.manage_classes()
             elif choice == "2":
-                self.manage_equipment()
+                self.manage_maintenance_issues()
             elif choice == "3":
                 break
             else:
                 print("\nInvalid option. Please try again.")
 
             input("\nPress Enter to continue...")
+
+    def manage_maintenance_issues(self):
+        print("\nManage Maintenance Issues")
+        print("-------------------------")
+        print("1. View All Maintenance Issues")
+        print("2. Log Maintenance Issue")
+        print("3. Update Maintenance Issue")
+
+        choice = input("\nSelect an option (0 to go back): ")
+
+        if choice == "1":
+            self.view_maintenance_issues()
+        elif choice == "2":
+            self.log_maintenance_issue()
+        elif choice == "3":
+            self.update_maintenance_issue()
+        elif choice == "0":
+            return
+        else:
+            print("\nInvalid option. Please try again.")
+
+    def update_maintenance_issue(self):
+        print("\nUpdate Maintenance Issue")
+        print("------------------------")
+
+        issues = db.get_all_maintenance_issues()
+
+        if not issues:
+            print("\nNo maintenance issues found.")
+            return
+
+        for index, issue in enumerate(issues, start=1):
+            if issue["equipment_id"] is not None:
+                equipment = db.get_equipment(issue["equipment_id"])
+                item = f"Equipment: {equipment['name']}"
+            else:
+                item = f"Room: {issue['room_id']}"
+
+            print(
+                f"{index}. Issue {issue['issue_id']} - {item} "
+                f"({issue['status'].replace('_', ' ').title()})"
+            )
+        try:
+            choice = int(input("\nSelect an issue to update (0 to go back): "))
+        except ValueError:
+            print("\nInvalid selection.")
+            return
+
+        if choice == 0:
+            return
+
+        if choice < 1 or choice > len(issues):
+            print("\nInvalid selection.")
+            return
+
+        selected_issue = issues[choice - 1]
+
+        print("\nSelect New Status")
+        print("-----------------")
+        print("1. Open")
+        print("2. In Progress")
+        print("3. Resolved")
+
+        status_choice = input("\nSelect a status (0 to go back): ")
+
+        if status_choice == "0":
+            return
+        elif status_choice == "1":
+            new_status = "open"
+        elif status_choice == "2":
+            new_status = "in_progress"
+        elif status_choice == "3":
+            new_status = "resolved"
+        else:
+            print("\nInvalid selection.")
+            return
+
+        print("\nConfirm Status Update")
+        print("---------------------")
+        print(f"Issue ID: {selected_issue['issue_id']}")
+        print(f"Current Status: {selected_issue['status'].replace('_', ' ').title()}")
+        print(f"New Status: {new_status.replace('_', ' ').title()}")
+
+        confirmation = input("\nUpdate this issue? (y/n): ").strip().lower()
+
+        if confirmation != "y":
+            print("\nUpdate cancelled.")
+            return
+
+        if db.update_maintenance_issue(selected_issue["issue_id"], new_status):
+            print("\nMaintenance issue updated successfully.")
+        else:
+            print("\nFailed to update maintenance issue.")
+
+    def view_maintenance_issues(self):
+        print("\nMaintenance Issues")
+        print("------------------")
+
+        issues = db.get_all_maintenance_issues()
+
+        if not issues:
+            print("\nNo maintenance issues found.")
+            return
+
+        for issue in issues:
+            if issue["equipment_id"] is not None:
+                equipment = db.get_equipment(issue["equipment_id"])
+                item = f"Equipment: {equipment['name']}"
+            else:
+                item = f"Room: {issue['room_id']}"
+
+            admin = None
+
+            if issue["assigned_admin_id"] is not None:
+                admin = db.get_user(issue["assigned_admin_id"])
+
+            print(f"\nIssue ID: {issue['issue_id']}")
+            print(item)
+            print(f"Description: {issue['description']}")
+            print(f"Status: {issue['status'].replace('_', ' ').title()}")
+
+            if admin is not None:
+                print(f"Assigned Admin: {admin['first_name']} {admin['last_name']}")
+            else:
+                print("Assigned Admin: Unassigned")
+
+            if issue["resolved_at"] is not None:
+                print(
+                    f"Resolved At: "
+                    f"{issue['resolved_at'].strftime('%b %d, %Y %H:%M')}"
+                )
+
+    def log_maintenance_issue(self):
+        print("\nLog Maintenance Issue")
+        print("---------------------")
+        print("1. Equipment Issue")
+        print("2. Room Issue")
+
+        choice = input("\nSelect issue type (0 to go back): ")
+
+        if choice == "0":
+            return
+        elif choice == "1":
+            issue_type = "equipment"
+            items = db.get_all_equipment()
+            item_name_key = "name"
+        elif choice == "2":
+            issue_type = "room"
+            items = db.get_all_rooms()
+            item_name_key = "room_id"
+        else:
+            print("\nInvalid option. Please try again.")
+            return
+
+        if not items:
+            print(f"\nNo {issue_type} found.")
+            return
+
+        print(f"\nAvailable {issue_type.title()}")
+
+        for index, item in enumerate(items, start=1):
+            print(f"{index}. {item[item_name_key]}")
+
+        try:
+            selection = int(input("\nSelect an item (0 to go back): "))
+        except ValueError:
+            print("\nInvalid selection.")
+            return
+
+        if selection == 0:
+            return
+
+        if selection < 1 or selection > len(items):
+            print("\nInvalid selection.")
+            return
+
+        selected_item = items[selection - 1]
+
+        description = input("\nEnter issue description: ").strip()
+
+        if not description:
+            print("\nIssue description cannot be empty.")
+            return
+
+        print("\nConfirm Maintenance Issue")
+        print("-------------------------")
+        print(f"Issue Type: {issue_type.title()}")
+        print(f"Item: {selected_item[item_name_key]}")
+        print(f"Description: {description}")
+
+        confirmation = input("\nLog this issue? (y/n): ").strip().lower()
+
+        if confirmation != "y":
+            print("\nMaintenance issue cancelled.")
+            return
+
+        equipment_id = None
+        room_id = None
+
+        if issue_type == "equipment":
+            equipment_id = selected_item["equipment_id"]
+        else:
+            room_id = selected_item["room_id"]
+
+        if db.insert_maintenance_issue(
+            equipment_id,
+            room_id,
+            self.user_id,
+            description,
+        ):
+            print("\nMaintenance issue logged successfully.")
+        else:
+            print("\nFailed to log maintenance issue.")
 
     # Collects and validates the schedule, instructor, and room for a class
     def select_class_schedule(self, exclude_class_id=None):
@@ -308,5 +521,3 @@ class Admin(User):
         else:
             print("\nInvalid option. Please try again.")
 
-    def manage_equipment():
-        pass
