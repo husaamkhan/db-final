@@ -242,6 +242,19 @@ class Trainer(User):
 
     # Checks whether updating an availability would affect scheduled sessions
     def has_scheduled_session_conflict(self, availability_id, availability_data):
+        availabilities = db.get_specific_trainer_availability(self.user_id)
+        sessions = db.get_upcoming_trainer_sessions(self.user_id)
+
+        selected_availability = None
+
+        for availability in availabilities:
+            if availability["availability_id"] == availability_id:
+                selected_availability = availability
+                break
+
+        if selected_availability is None:
+            return False
+
         if availability_data is not None:
             (
                 is_recurring,
@@ -259,9 +272,10 @@ class Trainer(User):
 
             if isinstance(end_time, str):
                 end_time = time.fromisoformat(end_time)
-
-        availabilities = db.get_specific_trainer_availability(self.user_id)
-        sessions = db.get_upcoming_trainer_sessions(self.user_id)
+        else:
+            is_recurring = selected_availability["is_recurring"]
+            day_of_week = selected_availability["day_of_week"]
+            specific_date = selected_availability["specific_date"]
 
         for session in sessions:
             session_start = session["start_time"]
@@ -269,6 +283,14 @@ class Trainer(User):
 
             session_date = session_start.date()
             session_day = (session_date.weekday() + 1) % 7
+
+            if selected_availability["is_recurring"]:
+                if selected_availability["day_of_week"] != session_day:
+                    continue
+            else:
+                if selected_availability["specific_date"] != session_date:
+                    continue
+
             session_start_time = session_start.time()
             session_end_time = session_end.time()
 
@@ -279,29 +301,29 @@ class Trainer(User):
                     if availability_data is None:
                         continue
 
-                    existing_recurring = is_recurring
-                    existing_day = day_of_week
-                    existing_date = specific_date
-                    existing_start = start_time
-                    existing_end = end_time
+                    current_is_recurring = is_recurring
+                    current_day = day_of_week
+                    current_date = specific_date
+                    current_start = start_time
+                    current_end = end_time
                 else:
-                    existing_recurring = availability["is_recurring"]
-                    existing_day = availability["day_of_week"]
-                    existing_date = availability["specific_date"]
-                    existing_start = availability["start_time"]
-                    existing_end = availability["end_time"]
+                    current_is_recurring = availability["is_recurring"]
+                    current_day = availability["day_of_week"]
+                    current_date = availability["specific_date"]
+                    current_start = availability["start_time"]
+                    current_end = availability["end_time"]
 
-                if existing_recurring:
-                    applies_to_session = existing_day == session_day
+                if current_is_recurring:
+                    applies_to_session = current_day == session_day
                 else:
-                    applies_to_session = existing_date == session_date
+                    applies_to_session = current_date == session_date
 
                 if not applies_to_session:
                     continue
 
                 if (
-                    existing_start <= session_start_time
-                    and existing_end >= session_end_time
+                    current_start <= session_start_time
+                    and current_end >= session_end_time
                 ):
                     session_is_covered = True
                     break

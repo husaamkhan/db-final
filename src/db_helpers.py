@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 import mock_db
 from user_roles import Role
@@ -207,6 +207,84 @@ def get_all_trainers():
                 break
 
     return trainers
+
+
+# Inserts a new trainer availability
+def insert_trainer_availability(
+    trainer_id,
+    is_recurring,
+    day_of_week,
+    specific_date,
+    start_time,
+    end_time,
+):
+    if isinstance(specific_date, str):
+        specific_date = date.fromisoformat(specific_date)
+
+    if isinstance(start_time, str):
+        start_time = time.fromisoformat(start_time)
+
+    if isinstance(end_time, str):
+        end_time = time.fromisoformat(end_time)
+
+    availability_id = mock_db.next_availability_id
+
+    mock_db.trainer_availabilities.append(
+        {
+            "availability_id": availability_id,
+            "trainer_id": trainer_id,
+            "is_recurring": is_recurring,
+            "day_of_week": day_of_week,
+            "specific_date": specific_date,
+            "start_time": start_time,
+            "end_time": end_time,
+        }
+    )
+
+    mock_db.next_availability_id += 1
+
+    return True
+
+
+# Updates an existing trainer availability
+def update_trainer_availability(
+    availability_id,
+    is_recurring,
+    day_of_week,
+    specific_date,
+    start_time,
+    end_time,
+):
+    if isinstance(specific_date, str):
+        specific_date = date.fromisoformat(specific_date)
+
+    if isinstance(start_time, str):
+        start_time = time.fromisoformat(start_time)
+
+    if isinstance(end_time, str):
+        end_time = time.fromisoformat(end_time)
+
+    for availability in mock_db.trainer_availabilities:
+        if availability["availability_id"] == availability_id:
+            availability["is_recurring"] = is_recurring
+            availability["day_of_week"] = day_of_week
+            availability["specific_date"] = specific_date
+            availability["start_time"] = start_time
+            availability["end_time"] = end_time
+
+            return True
+
+    return False
+
+
+# Deletes an existing trainer availability
+def delete_trainer_availability(availability_id):
+    for availability in mock_db.trainer_availabilities:
+        if availability["availability_id"] == availability_id:
+            mock_db.trainer_availabilities.remove(availability)
+            return True
+
+    return False
 
 
 # ========================================================================
