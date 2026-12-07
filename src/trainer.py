@@ -60,16 +60,16 @@ class Trainer(User):
             start_datetime = session["start_time"]
             end_datetime = session["end_time"]
 
-            date = start_datetime.strftime("%Y-%m-%d")
-            time = (
+            session_date = start_datetime.strftime("%Y-%m-%d")
+            session_time = (
                 f"{start_datetime.strftime('%H:%M')} - {end_datetime.strftime('%H:%M')}"
             )
 
             session_type = session["session_type"].upper()
-            members = db.get_class_members(session["class_id"])
+            members = db.get_class_members(session["session_id"])
 
             print(
-                f"\n[{date}] {time} - {session_type} "
+                f"\n[{session_date}] {session_time} - {session_type} "
                 f"({len(members)}/{session['capacity']})"
             )
             print("\nAttendees:")
@@ -240,6 +240,77 @@ class Trainer(User):
         else:
             print("\nUnable to add availability.")
 
+    # Checks whether updating an availability would affect scheduled sessions
+    def has_scheduled_session_conflict(self, availability_id, availability_data):
+        if availability_data is not None:
+            (
+                is_recurring,
+                day_of_week,
+                specific_date,
+                start_time,
+                end_time,
+            ) = availability_data
+
+            if isinstance(specific_date, str):
+                specific_date = date.fromisoformat(specific_date)
+
+            if isinstance(start_time, str):
+                start_time = time.fromisoformat(start_time)
+
+            if isinstance(end_time, str):
+                end_time = time.fromisoformat(end_time)
+
+        availabilities = db.get_specific_trainer_availability(self.user_id)
+        sessions = db.get_upcoming_trainer_sessions(self.user_id)
+
+        for session in sessions:
+            session_start = session["start_time"]
+            session_end = session["end_time"]
+
+            session_date = session_start.date()
+            session_day = (session_date.weekday() + 1) % 7
+            session_start_time = session_start.time()
+            session_end_time = session_end.time()
+
+            session_is_covered = False
+
+            for availability in availabilities:
+                if availability["availability_id"] == availability_id:
+                    if availability_data is None:
+                        continue
+
+                    existing_recurring = is_recurring
+                    existing_day = day_of_week
+                    existing_date = specific_date
+                    existing_start = start_time
+                    existing_end = end_time
+                else:
+                    existing_recurring = availability["is_recurring"]
+                    existing_day = availability["day_of_week"]
+                    existing_date = availability["specific_date"]
+                    existing_start = availability["start_time"]
+                    existing_end = availability["end_time"]
+
+                if existing_recurring:
+                    applies_to_session = existing_day == session_day
+                else:
+                    applies_to_session = existing_date == session_date
+
+                if not applies_to_session:
+                    continue
+
+                if (
+                    existing_start <= session_start_time
+                    and existing_end >= session_end_time
+                ):
+                    session_is_covered = True
+                    break
+
+            if not session_is_covered:
+                return True
+
+        return False
+
     def update_availability(self):
         availabilities = db.get_specific_trainer_availability(self.user_id)
 
@@ -276,11 +347,20 @@ class Trainer(User):
         if not availability_data:
             return
 
+        # Check if updated time slot conflicts with other availabilities
+        # scheduled sessions
         if self.has_availability_conflict(
             *availability_data,
             availability_id=selected_availability["availability_id"],
         ):
             print("\nThis availability overlaps with an existing entry.")
+            return
+
+        if self.has_scheduled_session_conflict(
+            selected_availability["availability_id"],
+            availability_data,
+        ):
+            print("\nThis change would affect an existing scheduled session.")
             return
 
         # Update availability in db
@@ -323,6 +403,17 @@ class Trainer(User):
             return
 
         selected_availability = availabilities[choice - 1]
+
+        # Check whether deleting the availability would affect scheduled sessions
+        if self.has_scheduled_session_conflict(
+            selected_availability["availability_id"],
+            None,
+        ):
+            print(
+                "\nThis availability cannot be deleted because an existing "
+                "scheduled session depends on it."
+            )
+            return
 
         # Delete availability from db
         result = db.delete_trainer_availability(

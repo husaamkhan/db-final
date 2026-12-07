@@ -14,9 +14,7 @@ class User:
     def run(self):
         pass
 
-    # Sorts trainer availability data by day of the week and specific date, and
-    # then prints it
-
+    # Prints trainer availability grouped by recurring day and specific date
     def print_availability_entries(
         self, availabilities, numbered=False, show_instructor_name=False
     ):

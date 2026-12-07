@@ -1,4 +1,4 @@
-from datetime import date, datetime, time
+from datetime import date, datetime
 
 import mock_db
 from user_roles import Role
@@ -218,7 +218,7 @@ def get_health_metric(user_id):
     metrics = []
 
     for metric in mock_db.health_metrics:
-        if metric["user_id"] == user_id:
+        if metric["member_id"] == user_id:
             metrics.append(metric)
 
     return metrics
@@ -246,8 +246,8 @@ def insert_health_metric(user_id, weight, heart_rate, body_fat_pct, height_cm):
     mock_db.health_metrics.append(
         {
             "metric_id": metric_id,
-            "user_id": user_id,
-            "weight": weight,
+            "member_id": user_id,
+            "weight_kg": weight,
             "heart_rate": heart_rate,
             "body_fat_pct": body_fat_pct,
             "height_cm": height_cm,
@@ -268,7 +268,7 @@ def get_goals(user_id):
     goals = []
 
     for goal in mock_db.goals:
-        if goal["user_id"] == user_id:
+        if goal["member_id"] == user_id:
             goals.append(goal)
 
     return goals
@@ -291,10 +291,9 @@ def insert_goal(user_id, goal_type, target_value):
     mock_db.goals.append(
         {
             "goal_id": goal_id,
-            "user_id": user_id,
+            "member_id": user_id,
             "goal_type": goal_type,
             "target_value": target_value,
-            "created_at": datetime.now(),
             "status": "active",
         }
     )
@@ -305,7 +304,7 @@ def insert_goal(user_id, goal_type, target_value):
 
 def update_goal(user_id, goal_id, goal_type=None, target_value=None, status=None):
     for goal in mock_db.goals:
-        if goal["goal_id"] == goal_id and goal["user_id"] == user_id:
+        if goal["goal_id"] == goal_id and goal["member_id"] == user_id:
             if goal_type is not None:
                 goal["goal_type"] = goal_type
 
@@ -321,7 +320,7 @@ def update_goal(user_id, goal_id, goal_type=None, target_value=None, status=None
 
 
 # ========================================================================
-# CLASS HELPER FUNCTIONS
+# SESSION HELPER FUNCTIONS
 # ========================================================================
 
 
@@ -329,8 +328,8 @@ def update_goal(user_id, goal_id, goal_type=None, target_value=None, status=None
 def get_taking(user_id):
     taking = []
 
-    for entry in mock_db.taking:
-        if entry["user_id"] == user_id:
+    for entry in mock_db.books:
+        if entry["member_id"] == user_id:
             taking.append(entry)
 
     return taking
@@ -343,12 +342,13 @@ def get_upcoming_classes(user_id):
     current_time = datetime.now()
 
     for entry in taking:
-        for class_entry in mock_db.classes:
+        for session in mock_db.sessions:
             if (
-                entry["class_id"] == class_entry["class_id"]
-                and class_entry["start_time"] > current_time
+                entry["session_id"] == session["session_id"]
+                and session["start_time"] > current_time
+                and session["status"] == "scheduled"
             ):
-                upcoming_classes.append(class_entry)
+                upcoming_classes.append(session)
 
     return upcoming_classes
 
@@ -360,12 +360,12 @@ def get_past_classes(user_id):
     current_time = datetime.now()
 
     for entry in taking:
-        for class_entry in mock_db.classes:
+        for session in mock_db.sessions:
             if (
-                entry["class_id"] == class_entry["class_id"]
-                and class_entry["end_time"] < current_time
+                entry["session_id"] == session["session_id"]
+                and session["end_time"] < current_time
             ):
-                past_classes.append(class_entry)
+                past_classes.append(session)
 
     return past_classes
 
@@ -376,29 +376,29 @@ def get_available_group_fitness_classes(user_id):
     current_time = datetime.now()
     registered_classes = get_taking(user_id)
 
-    for class_entry in mock_db.classes:
+    for session in mock_db.sessions:
         if (
-            class_entry["session_type"] != "group fitness"
-            or class_entry["status"] != "scheduled"
-            or class_entry["start_time"] <= current_time
+            session["session_type"] != "group"
+            or session["status"] != "scheduled"
+            or session["start_time"] <= current_time
         ):
             continue
 
         # Exclude classes the member is already registered for
         if any(
-            entry["class_id"] == class_entry["class_id"] for entry in registered_classes
+            entry["session_id"] == session["session_id"] for entry in registered_classes
         ):
             continue
 
         # Check whether the class has available capacity
-        registration_count = sum(
-            1
-            for entry in mock_db.taking
-            if entry["class_id"] == class_entry["class_id"]
-        )
+        registration_count = 0
 
-        if registration_count < class_entry["capacity"]:
-            available_classes.append(class_entry)
+        for entry in mock_db.books:
+            if entry["session_id"] == session["session_id"]:
+                registration_count += 1
+
+        if registration_count < session["capacity"]:
+            available_classes.append(session)
 
     return available_classes
 
@@ -408,7 +408,7 @@ def is_member_registered(user_id, class_id):
     registered_classes = get_taking(user_id)
 
     for entry in registered_classes:
-        if entry["class_id"] == class_id:
+        if entry["session_id"] == class_id:
             return True
 
     return False
@@ -418,9 +418,9 @@ def is_member_registered(user_id, class_id):
 def has_schedule_conflict(user_id, class_id):
     selected_class = None
 
-    for class_entry in mock_db.classes:
-        if class_entry["class_id"] == class_id:
-            selected_class = class_entry
+    for session in mock_db.sessions:
+        if session["session_id"] == class_id:
+            selected_class = session
             break
 
     if selected_class is None:
@@ -432,13 +432,14 @@ def has_schedule_conflict(user_id, class_id):
     registered_classes = get_taking(user_id)
 
     for entry in registered_classes:
-        for class_entry in mock_db.classes:
+        for session in mock_db.sessions:
             if (
-                class_entry["class_id"] == entry["class_id"]
-                and class_entry["class_id"] != class_id
+                session["session_id"] == entry["session_id"]
+                and session["session_id"] != class_id
+                and session["status"] == "scheduled"
             ):
-                existing_start = class_entry["start_time"]
-                existing_end = class_entry["end_time"]
+                existing_start = session["start_time"]
+                existing_end = session["end_time"]
 
                 if selected_start < existing_end and selected_end > existing_start:
                     return True
@@ -450,9 +451,9 @@ def has_schedule_conflict(user_id, class_id):
 def is_class_full(class_id):
     selected_class = None
 
-    for class_entry in mock_db.classes:
-        if class_entry["class_id"] == class_id:
-            selected_class = class_entry
+    for session in mock_db.sessions:
+        if session["session_id"] == class_id:
+            selected_class = session
             break
 
     if selected_class is None:
@@ -460,8 +461,8 @@ def is_class_full(class_id):
 
     registration_count = 0
 
-    for entry in mock_db.taking:
-        if entry["class_id"] == class_id:
+    for entry in mock_db.books:
+        if entry["session_id"] == class_id:
             registration_count += 1
 
     return registration_count >= selected_class["capacity"]
@@ -469,10 +470,10 @@ def is_class_full(class_id):
 
 # Registers a member for a class
 def register_member_for_class(user_id, class_id):
-    mock_db.taking.append(
+    mock_db.books.append(
         {
-            "user_id": user_id,
-            "class_id": class_id,
+            "member_id": user_id,
+            "session_id": class_id,
         }
     )
 
@@ -481,9 +482,9 @@ def register_member_for_class(user_id, class_id):
 
 # Cancels a user's booking for a class
 def cancel_booking(user_id, class_id):
-    for entry in mock_db.taking:
-        if entry["user_id"] == user_id and entry["class_id"] == class_id:
-            mock_db.taking.remove(entry)
+    for entry in mock_db.books:
+        if entry["member_id"] == user_id and entry["session_id"] == class_id:
+            mock_db.books.remove(entry)
             return True
 
     return False
@@ -499,22 +500,17 @@ def get_available_trainer_slots(trainer_id, booking_slots, exclude_class_id=None
 
         is_available = True
 
-        for lead in mock_db.leads:
-            if lead["trainer_id"] == trainer_id:
-                for class_entry in mock_db.classes:
-                    if (
-                        class_entry["class_id"] == lead["class_id"]
-                        and class_entry["class_id"] != exclude_class_id
-                        and class_entry["status"] == "scheduled"
-                    ):
-                        class_start = class_entry["start_time"]
-                        class_end = class_entry["end_time"]
+        for session in mock_db.sessions:
+            if (
+                session["trainer_id"] == trainer_id
+                and session["session_id"] != exclude_class_id
+                and session["status"] == "scheduled"
+            ):
+                session_start = session["start_time"]
+                session_end = session["end_time"]
 
-                        if start_time < class_end and end_time > class_start:
-                            is_available = False
-                            break
-
-                if not is_available:
+                if start_time < session_end and end_time > session_start:
+                    is_available = False
                     break
 
         if is_available:
@@ -523,55 +519,63 @@ def get_available_trainer_slots(trainer_id, booking_slots, exclude_class_id=None
     return available_slots
 
 
-def get_available_room(start_time, end_time):
-    # Find an available room
-    for candidate_room in range(101, 111):
+# Finds an available room for a given time slot
+def get_available_room(start_time, end_time, exclude_class_id=None):
+    for room in mock_db.rooms:
         room_available = True
 
-        for class_entry in mock_db.classes:
-            if (
-                class_entry["status"] == "scheduled"
-                and class_entry["room_id"] == candidate_room
-            ):
-                class_start = class_entry["start_time"]
-                class_end = class_entry["end_time"]
+        for session in mock_db.sessions:
+            if session["session_id"] == exclude_class_id:
+                continue
 
-                if start_time < class_end and end_time > class_start:
+            if (
+                session["status"] == "scheduled"
+                and session["room_id"] == room["room_id"]
+            ):
+                session_start = session["start_time"]
+                session_end = session["end_time"]
+
+                if start_time < session_end and end_time > session_start:
                     room_available = False
                     break
 
         if room_available:
-            return candidate_room
+            return room["room_id"]
 
     return None
 
 
 def insert_group_fitness_class(
-    name, trainer_id, start_time, end_time, room_id, capacity
+    name, trainer_id, start_time, end_time, room_id, capacity, admin_id
 ):
-    class_id = mock_db.next_class_id
+    selected_room = None
 
-    mock_db.classes.append(
+    for room in mock_db.rooms:
+        if room["room_id"] == room_id:
+            selected_room = room
+            break
+
+    if selected_room is None or capacity > selected_room["capacity"]:
+        return False
+
+    session_id = mock_db.next_session_id
+
+    mock_db.sessions.append(
         {
-            "class_id": class_id,
+            "session_id": session_id,
+            "trainer_id": trainer_id,
+            "room_id": room_id,
+            "created_by_admin_id": admin_id,
             "name": name,
-            "session_type": "group fitness",
+            "session_type": "group",
             "status": "scheduled",
             "capacity": capacity,
-            "room_id": room_id,
             "start_time": start_time,
             "end_time": end_time,
         }
     )
 
-    mock_db.leads.append(
-        {
-            "trainer_id": trainer_id,
-            "class_id": class_id,
-        }
-    )
-
-    mock_db.next_class_id += 1
+    mock_db.next_session_id += 1
 
     return True
 
@@ -580,39 +584,32 @@ def insert_group_fitness_class(
 def insert_personal_training_session(
     user_id, trainer_id, trainer_name, start_time, end_time, room_id
 ):
-    # Create personal training session
-    class_id = mock_db.next_class_id
+    session_id = mock_db.next_session_id
 
-    mock_db.classes.append(
+    mock_db.sessions.append(
         {
-            "class_id": class_id,
-            "name": f"Training with {trainer_name}",
-            "session_type": "personal training",
+            "session_id": session_id,
+            "trainer_id": trainer_id,
+            "room_id": room_id,
+            "created_by_admin_id": None,
+            "name": None,
+            "session_type": "personal",
             "status": "scheduled",
             "capacity": 1,
-            "room_id": room_id,
             "start_time": start_time,
             "end_time": end_time,
         }
     )
 
     # Associate the member with the session
-    mock_db.taking.append(
+    mock_db.books.append(
         {
-            "user_id": user_id,
-            "class_id": class_id,
+            "member_id": user_id,
+            "session_id": session_id,
         }
     )
 
-    # Associate the trainer with the session
-    mock_db.leads.append(
-        {
-            "trainer_id": trainer_id,
-            "class_id": class_id,
-        }
-    )
-
-    mock_db.next_class_id += 1
+    mock_db.next_session_id += 1
 
     return True
 
@@ -621,24 +618,12 @@ def insert_personal_training_session(
 def update_personal_training_session(
     class_id, trainer_id, trainer_name, start_time, end_time, room_id
 ):
-    for class_entry in mock_db.classes:
-        if class_entry["class_id"] == class_id:
-            class_entry["name"] = f"Training with {trainer_name}"
-            class_entry["start_time"] = start_time
-            class_entry["end_time"] = end_time
-            class_entry["room_id"] = room_id
-
-            for lead in mock_db.leads:
-                if lead["class_id"] == class_id:
-                    lead["trainer_id"] = trainer_id
-                    return True
-
-            mock_db.leads.append(
-                {
-                    "trainer_id": trainer_id,
-                    "class_id": class_id,
-                }
-            )
+    for session in mock_db.sessions:
+        if session["session_id"] == class_id and session["session_type"] == "personal":
+            session["trainer_id"] = trainer_id
+            session["start_time"] = start_time
+            session["end_time"] = end_time
+            session["room_id"] = room_id
 
             return True
 
@@ -650,15 +635,13 @@ def get_upcoming_trainer_sessions(trainer_id):
     trainer_sessions = []
     current_time = datetime.now()
 
-    for lead in mock_db.leads:
-        if lead["trainer_id"] == trainer_id:
-            for class_entry in mock_db.classes:
-                if (
-                    class_entry["class_id"] == lead["class_id"]
-                    and class_entry["status"] == "scheduled"
-                    and class_entry["start_time"] >= current_time
-                ):
-                    trainer_sessions.append(class_entry)
+    for session in mock_db.sessions:
+        if (
+            session["trainer_id"] == trainer_id
+            and session["status"] == "scheduled"
+            and session["start_time"] >= current_time
+        ):
+            trainer_sessions.append(session)
 
     return trainer_sessions
 
@@ -667,91 +650,14 @@ def get_upcoming_trainer_sessions(trainer_id):
 def get_class_members(class_id):
     members = []
 
-    for registration in mock_db.taking:
-        if registration["class_id"] == class_id:
+    for registration in mock_db.books:
+        if registration["session_id"] == class_id:
             for user in mock_db.users:
-                if user["user_id"] == registration["user_id"]:
+                if user["user_id"] == registration["member_id"]:
                     members.append(user)
                     break
 
     return members
-
-
-# Updates an existing trainer availability
-def update_trainer_availability(
-    availability_id,
-    is_recurring,
-    day_of_week,
-    specific_date,
-    start_time,
-    end_time,
-):
-    if isinstance(specific_date, str):
-        specific_date = date.fromisoformat(specific_date)
-
-    if isinstance(start_time, str):
-        start_time = time.fromisoformat(start_time)
-
-    if isinstance(end_time, str):
-        end_time = time.fromisoformat(end_time)
-
-    for availability in mock_db.trainer_availabilities:
-        if availability["availability_id"] == availability_id:
-            availability["is_recurring"] = is_recurring
-            availability["day_of_week"] = day_of_week
-            availability["specific_date"] = specific_date
-            availability["start_time"] = start_time
-            availability["end_time"] = end_time
-
-            return True
-
-    return False
-
-
-# Inserts a trainer availability
-def insert_trainer_availability(
-    trainer_id,
-    is_recurring,
-    day_of_week,
-    specific_date,
-    start_time,
-    end_time,
-):
-    if isinstance(specific_date, str):
-        specific_date = date.fromisoformat(specific_date)
-
-    if isinstance(start_time, str):
-        start_time = time.fromisoformat(start_time)
-
-    if isinstance(end_time, str):
-        end_time = time.fromisoformat(end_time)
-
-    availability_id = mock_db.next_availability_id
-
-    mock_db.trainer_availabilities.append(
-        {
-            "availability_id": availability_id,
-            "trainer_id": trainer_id,
-            "is_recurring": is_recurring,
-            "day_of_week": day_of_week,
-            "specific_date": specific_date,
-            "start_time": start_time,
-            "end_time": end_time,
-        }
-    )
-
-    mock_db.next_availability_id += 1
-
-    return True
-
-
-def delete_trainer_availability(availability_id):
-    for index, availability in enumerate(mock_db.trainer_availabilities):
-        if availability["availability_id"] == availability_id:
-            del mock_db.trainer_availabilities[index]
-            return True
-
-    return False
 
 
 # Checks whether a trainer is available for a given time slot
@@ -803,63 +709,55 @@ def is_trainer_available(
 def get_available_rooms(start_time, end_time, exclude_class_id=None):
     available_rooms = []
 
-    for candidate_room in range(101, 111):
+    for room in mock_db.rooms:
         room_available = True
 
-        for class_entry in mock_db.classes:
+        for session in mock_db.sessions:
             if (
-                class_entry["class_id"] != exclude_class_id
-                and class_entry["status"] == "scheduled"
-                and class_entry["room_id"] == candidate_room
+                session["session_id"] != exclude_class_id
+                and session["status"] == "scheduled"
+                and session["room_id"] == room["room_id"]
             ):
-                class_start = class_entry["start_time"]
-                class_end = class_entry["end_time"]
+                session_start = session["start_time"]
+                session_end = session["end_time"]
 
-                if start_time < class_end and end_time > class_start:
+                if start_time < session_end and end_time > session_start:
                     room_available = False
                     break
 
         if room_available:
-            available_rooms.append(candidate_room)
+            available_rooms.append(room["room_id"])
 
     return available_rooms
 
 
 def get_all_classes():
-    return mock_db.classes
+    return mock_db.sessions
 
 
 def update_group_fitness_class(class_id, trainer_id, start_time, end_time, room_id):
-    for class_entry in mock_db.classes:
-        if (
-            class_entry["class_id"] == class_id
-            and class_entry["session_type"] == "group fitness"
-        ):
-            class_entry["start_time"] = start_time
-            class_entry["end_time"] = end_time
-            class_entry["room_id"] = room_id
+    for session in mock_db.sessions:
+        if session["session_id"] == class_id and session["session_type"] == "group":
+            selected_room = get_room(room_id)
 
-            for lead in mock_db.leads:
-                if lead["class_id"] == class_id:
-                    lead["trainer_id"] = trainer_id
-                    return True
+            if selected_room is None:
+                return False
 
-            mock_db.leads.append(
-                {
-                    "trainer_id": trainer_id,
-                    "class_id": class_id,
-                }
-            )
+            session["trainer_id"] = trainer_id
+            session["start_time"] = start_time
+            session["end_time"] = end_time
+            session["room_id"] = room_id
+            session["capacity"] = selected_room["capacity"]
+
             return True
 
     return False
 
-
 # Returns the trainer associated with a class
 def get_class_trainer(class_id):
-    for lead in mock_db.leads:
-        if lead["class_id"] == class_id:
-            return get_trainer_user(lead["trainer_id"])
+    for session in mock_db.sessions:
+        if session["session_id"] == class_id:
+            return get_trainer_user(session["trainer_id"])
 
     return None
 
@@ -912,6 +810,14 @@ def get_equipment(equipment_id):
 # Returns all rooms
 def get_all_rooms():
     return mock_db.rooms
+
+
+def get_room(room_id):
+    for room in mock_db.rooms:
+        if room["room_id"] == room_id:
+            return room
+
+    return None
 
 
 # Updates the status of a maintenance issue

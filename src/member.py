@@ -24,7 +24,7 @@ class Member(User):
                 if not show_status:
                     line = f"{goal['goal_type'].capitalize()}: {goal['target_value']} {metric}"
 
-                # Print with status (active/complete)
+                # Print with status (active/achieved)
                 else:
                     line = (
                         f"{goal['goal_type'].capitalize()}: "
@@ -133,7 +133,7 @@ class Member(User):
 
         selected_class = sessions[choice - 1]
 
-        if db.cancel_booking(self.user_id, selected_class["class_id"]):
+        if db.cancel_booking(self.user_id, selected_class["session_id"]):
             print("\nBooking cancelled successfully!")
         else:
             print("\nFailed to cancel booking.")
@@ -188,17 +188,17 @@ class Member(User):
         selected_class = available_classes[choice - 1]
 
         # Check whether the member is already registered
-        if db.is_member_registered(self.user_id, selected_class["class_id"]):
+        if db.is_member_registered(self.user_id, selected_class["session_id"]):
             print("\nYou are already registered for this class.")
             return
 
         # Check for scheduling conflicts
-        if db.has_schedule_conflict(self.user_id, selected_class["class_id"]):
+        if db.has_schedule_conflict(self.user_id, selected_class["session_id"]):
             print("\nYou already have another class scheduled during that time.")
             return
 
         # Check class capacity
-        if db.is_class_full(selected_class["class_id"]):
+        if db.is_class_full(selected_class["session_id"]):
             print("\nThis class is already full.")
             return
 
@@ -214,7 +214,9 @@ class Member(User):
             return
 
         # Register member
-        result = db.register_member_for_class(self.user_id, selected_class["class_id"])
+        result = db.register_member_for_class(
+            self.user_id, selected_class["session_id"]
+        )
 
         if result:
             print("\nSuccessfully registered for the class!")
@@ -262,19 +264,23 @@ class Member(User):
             start_time = self.format_time(start_datetime.time())
             end_time = self.format_time(end_datetime.time())
 
+            session_name = class_entry["name"]
+
+            if session_name is None:
+                session_name = "Personal Training"
+
             line = (
                 f"[{session_date}] {start_time} - {end_time}: "
-                f"{class_entry['name']} ({class_entry['session_type'].capitalize()}) "
+                f"{session_name} ({class_entry['session_type'].capitalize()}) "
                 f"- Room {class_entry['room_id']}"
             )
-
             if numbered:
                 line = f"{counter}. {line}"
                 counter += 1
 
             print(line)
 
-    def select_personal_training_session(self):
+    def select_personal_training_session(self, exclude_session_id=None):
         availabilities = db.get_trainer_availabilities()
 
         if not availabilities:
@@ -338,7 +344,9 @@ class Member(User):
 
             # Filter booking slots down to ones where the trainer is available
             booking_slots = db.get_available_trainer_slots(
-                selected_availability["trainer_id"], daily_slots
+                selected_availability["trainer_id"],
+                daily_slots,
+                exclude_class_id=exclude_session_id,
             )
 
             if booking_slots or not selected_availability["is_recurring"]:
@@ -373,13 +381,17 @@ class Member(User):
         selected_slot = booking_slots[int(choice) - 1]
 
         if self.has_schedule_conflict(
-            selected_slot["start_time"], selected_slot["end_time"]
+            selected_slot["start_time"],
+            selected_slot["end_time"],
+            exclude_session_id,
         ):
             print("Selected time conflicts with one of your existing bookings!")
             return
 
         room_id = db.get_available_room(
-            selected_slot["start_time"], selected_slot["end_time"]
+            selected_slot["start_time"],
+            selected_slot["end_time"],
+            exclude_class_id=exclude_session_id,
         )
 
         if room_id is None:
@@ -446,7 +458,7 @@ class Member(User):
         personal_training_sessions = [
             session
             for session in sessions
-            if session["session_type"] == "personal training"
+            if session["session_type"] == "personal"
             and session["status"] == "scheduled"
         ]
 
@@ -471,14 +483,16 @@ class Member(User):
         selected_session = personal_training_sessions[int(choice) - 1]
 
         # User selects replacement session
-        session_data = self.select_personal_training_session()
+        session_data = self.select_personal_training_session(
+            selected_session["session_id"]
+        )
 
         if not session_data:
             return
 
         # Update existing session
         result = db.update_personal_training_session(
-            selected_session["class_id"],
+            selected_session["session_id"],
             session_data["trainer_id"],
             session_data["trainer_name"],
             session_data["start_time"],
@@ -493,12 +507,15 @@ class Member(User):
 
     # Check if provided time range conflicts with any of the member's existing
     # bookings
-    def has_schedule_conflict(self, start_time, end_time):
-        for class_entry in db.get_upcoming_classes(self.user_id):
-            class_start = class_entry["start_time"]
-            class_end = class_entry["end_time"]
+    def has_schedule_conflict(self, start_time, end_time, exclude_session_id=None):
+        for session in db.get_upcoming_classes(self.user_id):
+            if session["session_id"] == exclude_session_id:
+                continue
 
-            if start_time < class_end and end_time > class_start:
+            session_start = session["start_time"]
+            session_end = session["end_time"]
+
+            if start_time < session_end and end_time > session_start:
                 return True
 
         return False
@@ -551,14 +568,19 @@ class Member(User):
                 value = input("Enter new date of birth (YYYY-MM-DD): ")
 
                 try:
-                    datetime.strptime(value, "%Y-%m-%d")
+                    date_of_birth = datetime.strptime(value, "%Y-%m-%d").date()
+
+                    if date_of_birth > datetime.today().date():
+                        print("\nDate of birth cannot be in the future.")
+                        continue
+
                 except ValueError:
                     print("\nInvalid date. Please use YYYY-MM-DD.")
                     continue
 
                 # Dob stored in member, not user
                 if db.update_member(self.user_id, date_of_birth=value):
-                    self.dob = datetime.strptime(value, "%Y-%m-%d").date()
+                    self.dob = date_of_birth
                     print("\nDate of birth updated successfully!")
 
             elif choice == "5":
@@ -618,7 +640,7 @@ class Member(User):
         if db.update_goal(
             self.user_id,
             goal["goal_id"],
-            status="complete",
+            status="achieved",
         ):
             print("\nGoal marked as complete!")
         else:
@@ -731,7 +753,7 @@ class Member(User):
             recorded_at = self.format_datetime(metric["recorded_at"])
 
             print(
-                f"{recorded_at}: Weight: {metric['weight']} kg, "
+                f"{recorded_at}: Weight: {metric['weight_kg']} kg, "
                 f"Heart Rate: {metric['heart_rate']} bpm, "
                 f"Body Fat: {metric['body_fat_pct']}%, "
                 f"Height: {metric['height_cm']} cm"
@@ -789,9 +811,7 @@ class Member(User):
             print("\nInvalid option. Please try again.")
 
     def run(self):
-        print("in run")
         while True:
-            print("in loop")
             self.view_dashboard()
             print("1. View Profile")
             print("2. View Metric History")

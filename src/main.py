@@ -1,11 +1,11 @@
 import re
+from datetime import datetime
 
 import db_helpers as db
-from admin import *
-from member import *
-from trainer import *
-from user import *
-from user_roles import *
+from admin import Admin
+from member import Member
+from trainer import Trainer
+from user_roles import Role
 
 
 # Get and validate user credentials and returns User instance
@@ -26,6 +26,7 @@ def login():
         # Determine user role and extract user specific data (e.g date of birth)
         role = Role.MEMBER
         role_specific_data = db.get_member(user_data["user_id"])
+
         if not role_specific_data:
             role = Role.TRAINER
             role_specific_data = db.get_trainer(user_data["user_id"])
@@ -80,7 +81,7 @@ def validate_email(email):
 def validate_dob(dob):
     try:
         dob = datetime.strptime(dob, "%Y-%m-%d").date()
-        return dob < datetime.today().date()
+        return dob <= datetime.today().date()
     except ValueError:
         return False
 
@@ -136,6 +137,9 @@ def main():
 
         if choice == "1":
             user = login()
+
+            if user is None:
+                continue
 
         elif choice == "2":
             register()

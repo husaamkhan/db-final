@@ -1,5 +1,6 @@
 from datetime import date, datetime, time
 
+import db_helpers as db
 from user import *
 
 
@@ -152,8 +153,7 @@ class Admin(User):
 
             if issue["resolved_at"] is not None:
                 print(
-                    f"Resolved At: "
-                    f"{issue['resolved_at'].strftime('%b %d, %Y %H:%M')}"
+                    f"Resolved At: {issue['resolved_at'].strftime('%b %d, %Y %H:%M')}"
                 )
 
     def log_maintenance_issue(self):
@@ -316,7 +316,8 @@ class Admin(User):
         print("----------------")
 
         for index, room_id in enumerate(available_rooms, start=1):
-            print(f"{index}. Room {room_id}")
+            room = db.get_room(room_id)
+            print(f"{index}. Room {room_id} - Capacity: {room['capacity']}")
 
         try:
             choice = int(input("\nSelect a room (0 to go back): "))
@@ -358,17 +359,8 @@ class Admin(User):
 
         start_datetime, end_datetime, selected_trainer, selected_room = schedule
 
-        # Enter class capacity
-        try:
-            capacity = int(input("\nEnter class capacity: "))
-
-            if capacity <= 0:
-                print("\nCapacity must be greater than zero.")
-                return
-
-        except ValueError:
-            print("\nInvalid capacity.")
-            return
+        room = db.get_room(selected_room)
+        capacity = room["capacity"]
 
         # Confirm new class details
         print("\nConfirm New Class")
@@ -399,6 +391,7 @@ class Admin(User):
             end_datetime,
             selected_room,
             capacity,
+            self.user_id,
         )
 
         if result:
@@ -406,7 +399,7 @@ class Admin(User):
         else:
             print("\nFailed to create class.")
 
-    def update_class_schedule(self):
+    def update_class(self):
         print("\nUpdate Class Schedule")
         print("---------------------")
 
@@ -415,7 +408,7 @@ class Admin(User):
 
         for class_entry in classes:
             if (
-                class_entry["session_type"] == "group fitness"
+                class_entry["session_type"] == "group"
                 and class_entry["status"] == "scheduled"
             ):
                 scheduled_classes.append(class_entry)
@@ -428,22 +421,20 @@ class Admin(User):
         print("--------------------------------")
 
         for index, class_entry in enumerate(scheduled_classes, start=1):
-            trainer = db.get_class_trainer(class_entry["class_id"])
+            trainer = db.get_class_trainer(class_entry["session_id"])
 
             line = (
                 f"\n{index}. {class_entry['name']} - "
-                f"{class_entry['start_time'].strftime('%b %d, %Y %H:%M')} "
+                f"{class_entry['start_time'].strftime('%b %d, %Y %H:%M')}"
             )
 
             if trainer is not None:
-                print(
-                    f"\n{index}. {class_entry['name']} - "
-                    f"{class_entry['start_time'].strftime('%b %d, %Y %H:%M')} "
-                    f"- Trainer: {trainer['first_name']} {trainer['last_name']}"
-                )
-
+                line += f" - Trainer: {trainer['first_name']} {trainer['last_name']}"
             else:
-                line = f"{line} - Trainer: Unknown Trainer"
+                line += " - Trainer: Unknown Trainer"
+
+            print(line)
+
         try:
             choice = int(input("\nSelect a class to update (0 to go back): "))
 
@@ -461,13 +452,29 @@ class Admin(User):
         selected_class = scheduled_classes[choice - 1]
 
         schedule = self.select_class_schedule(
-            exclude_class_id=selected_class["class_id"]
+            exclude_class_id=selected_class["session_id"]
         )
 
         if schedule is None:
             return
 
         start_datetime, end_datetime, selected_trainer, selected_room = schedule
+
+        room = db.get_room(selected_room)
+
+        if room is None:
+            print("\nSelected room could not be found.")
+            return
+
+        registered_members = db.get_class_members(selected_class["session_id"])
+
+        if len(registered_members) > room["capacity"]:
+            print(
+                f"\nCannot move this class to the selected room. "
+                f"It has {len(registered_members)} registered members, "
+                f"but the room only holds {room['capacity']}."
+            )
+            return
 
         # Confirm updated class details
         print("\nConfirm Class Schedule Update")
@@ -483,7 +490,8 @@ class Admin(User):
             f"{selected_trainer['last_name']}"
         )
         print(f"Room: {selected_room}")
-        print(f"Capacity: {selected_class['capacity']}")
+
+        print(f"Capacity: {room['capacity']}")
 
         confirmation = input("\nUpdate this class schedule? (y/n): ").strip().lower()
 
@@ -492,7 +500,7 @@ class Admin(User):
             return
 
         result = db.update_group_fitness_class(
-            selected_class["class_id"],
+            selected_class["session_id"],
             selected_trainer["user_id"],
             start_datetime,
             end_datetime,
@@ -520,4 +528,3 @@ class Admin(User):
             return
         else:
             print("\nInvalid option. Please try again.")
-
