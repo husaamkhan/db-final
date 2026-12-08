@@ -1,5 +1,7 @@
 # Running the Project
 
+Video Link: 
+
 1. Run the database setup script:
    ```bash
    ./src/db_setup.sh
