@@ -1,6 +1,6 @@
 # Running the Project
 
-Video Link: 
+Video Link: https://www.youtube.com/watch?v=a4RNB9E6ke4
 
 1. Run the database setup script:
    ```bash
